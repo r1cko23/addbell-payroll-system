@@ -57,7 +57,6 @@ import type { PayrollEntrySummary } from "@/lib/ph-payroll/payroll-entry-validat
 import { deriveAddbellCutoffHub } from "@/lib/payroll/addbell-cutoff-hub";
 import { CutoffStepper } from "@/components/payroll/CutoffStepper";
 import { CutoffGuide } from "@/components/payroll/CutoffGuide";
-import { YearEndPayoutPanel } from "@/components/payroll/YearEndPayoutPanel";
 import { BdoCreditFilePanel } from "@/components/payroll/BdoCreditFilePanel";
 import { MetricCard } from "@/components/ui/metric-card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -198,7 +197,7 @@ export default function PayrollPage() {
   const [payrollValidation, setPayrollValidation] =
     useState<PayrollEntrySummary | null>(null);
   const [loadingValidation, setLoadingValidation] = useState(false);
-  const [hubTab, setHubTab] = useState<"hours" | "register" | "downloads" | "year-end" | "bdo">("hours");
+  const [hubTab, setHubTab] = useState<"hours" | "register" | "downloads" | "bdo">("hours");
   const [hoursIssue, setHoursIssue] = useState<"" | "missing_rate" | "zero_hours">("");
   const cutoffHub = useMemo(() => {
     const rows = payrollValidation?.rows ?? [];
@@ -861,14 +860,13 @@ export default function PayrollPage() {
           <Tabs
             value={hubTab}
             onValueChange={(value) =>
-              setHubTab(value as "hours" | "register" | "downloads" | "year-end" | "bdo")
+              setHubTab(value as "hours" | "register" | "downloads" | "bdo")
             }
           >
             <TabsList aria-label="Cutoff sections">
               <TabsTrigger value="hours">Hours</TabsTrigger>
               <TabsTrigger value="register">Register</TabsTrigger>
               <TabsTrigger value="downloads">Downloads</TabsTrigger>
-              {canAccessSalaryInfo && <TabsTrigger value="year-end">Year-end</TabsTrigger>}
               {canAccessSalaryInfo && <TabsTrigger value="bdo">BDO file</TabsTrigger>}
             </TabsList>
             <TabsContent value="hours" id="cutoff-hours" className="space-y-3">
@@ -1203,11 +1201,6 @@ export default function PayrollPage() {
               </CardSection>
             </TabsContent>
             {canAccessSalaryInfo && (
-              <TabsContent value="year-end" id="cutoff-year-end" className="space-y-3">
-                <YearEndPayoutPanel />
-              </TabsContent>
-            )}
-            {canAccessSalaryInfo && (
               <TabsContent value="bdo" id="cutoff-bdo" className="space-y-3">
                 <BdoCreditFilePanel />
               </TabsContent>
@@ -1269,6 +1262,11 @@ export default function PayrollPage() {
           actions={
             (isManagement || isHR) ? (
               <div className={dbHeaderActions}>
+                {canAccessSalaryInfo && (
+                  <Button asChild variant="outline" className={dbHeaderButton}>
+                    <Link href="/payroll/runs">13th month and SIL runs</Link>
+                  </Button>
+                )}
                 <Button onClick={openNewRunDialog} className={dbHeaderButton}>
                   <Icon name="Plus" size={IconSizes.sm} />
                   New cutoff

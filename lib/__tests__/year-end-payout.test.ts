@@ -1,6 +1,5 @@
 import * as XLSX from "xlsx";
 import {
-  buildYearEndRows,
   matchAppEmployee,
   parseThirteenthMonthWorkbook,
 } from "@/lib/year-end-payout";
@@ -49,61 +48,5 @@ describe("13th month from HR's sheet", () => {
     expect(matchAppEmployee(row("Conte Eleazar"), employees)?.id).toBe("e");
     expect(matchAppEmployee(row("Someone Else"), employees)).toBeNull();
     expect(matchAppEmployee(row("x", "2025-004"), employees)?.id).toBe("e");
-  });
-
-  test("13th month = basic ÷ 12, plus unused SIL × app daily rate", () => {
-    const [row] = buildYearEndRows(
-      [{ sheet: "Admin", code: "", name: "Conte Eleazar", basic: 202350, rate: 850, skipped: [] }],
-      [{ id: "e", employee_id: "2025-004", full_name: "ELEAZAR DACPANO CONTE", salary_basis: "daily", base_rate: 850, is_active: true }],
-      [
-        {
-          employee_id: "e",
-          leave_type: "Sick Leave",
-          status: "approved_by_hr",
-          start_date: "2026-07-30",
-          total_days: 3,
-          selected_dates: ["2026-07-30", "2026-07-31", "2026-11-06"],
-          half_day_dates: [],
-        },
-      ],
-      2026
-    );
-    expect(row).toMatchObject({
-      thirteenthMonth: 16862.5,
-      silUnusedDays: 2,
-      dailyRate: 850,
-      silCash: 1700,
-      total: 18562.5,
-      employeeId: "e",
-    });
-  });
-
-  test("uses the sheet's latest rate; inactive employees get no SIL cash", () => {
-    const rows = buildYearEndRows(
-      [
-        { sheet: "Admin", code: "", name: "Aguila William", basic: 182050, rate: 740, skipped: [] },
-        { sheet: "Manpower", code: "", name: "Tumlos Jay", basic: 80600, rate: 620, skipped: [] },
-      ],
-      [
-        { id: "a", employee_id: "2014-014", full_name: "WILLIAM MATIBAG AGUILA", salary_basis: "daily", base_rate: 690, is_active: true },
-        { id: "t", employee_id: "2015-038", full_name: "JAY ALLAN BILAOS TUMLOS", salary_basis: "daily", base_rate: 620, is_active: false },
-      ],
-      [],
-      2026
-    );
-    expect(rows[0]).toMatchObject({ dailyRate: 740, silUnusedDays: 5, silCash: 3700 });
-    expect(rows[1]).toMatchObject({ silUnusedDays: 0, silCash: 0 });
-    expect(rows[1].notes).toContain("Inactive in the app: SIL settled in final pay");
-  });
-
-  test("not in the app: 13th month from the sheet, no SIL cash, noted", () => {
-    const [row] = buildYearEndRows(
-      [{ sheet: "Manpower", code: "", name: "Mendoza, Norman", basic: 18000, rate: 600, skipped: [] }],
-      [],
-      [],
-      2026
-    );
-    expect(row).toMatchObject({ thirteenthMonth: 1500, silCash: 0, total: 1500, employeeId: null });
-    expect(row.notes).toContain("Not found in the app: no SIL cash");
   });
 });

@@ -62,6 +62,7 @@ export const DASHBOARD_NAV_GROUPS: readonly DashboardNavGroup[] = [
     items: [
       { name: "Employees", href: "/employees", permissionModule: "employees" },
       { name: "Payroll", href: "/payroll", permissionModule: "payslips" },
+      { name: "Payout runs", href: "/payroll/runs", permissionModule: "payslips" },
       { name: "Loans", href: "/loans", permissionModule: "loans" },
       { name: "Payslips", href: "/payslips", permissionModule: "payslips" },
     ],

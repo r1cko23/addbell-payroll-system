@@ -1,5 +1,5 @@
 /**
- * Year-end payout: 13th month pay + cash conversion of unused SIL, paid together in December.
+ * Reads HR's 13th month workbook for the 13th month payout run (lib/payout-runs.ts).
  *
  * Basic pay comes from HR's 13th month workbook (e.g. "13th-Month-pay-2026-Manpower.xlsx"),
  * because most employees' weekly payroll before and outside the app lives only there.
@@ -8,14 +8,9 @@
  *   - "Total days …" / "Amount" columns closing a rate period (Amount = days × rate),
  *   - "New Rate" columns starting the next rate period.
  * Basic = all Amount cells + days in weeks not yet closed by an Amount × the latest rate.
- *
- * 13th month = basic ÷ 12. SIL cash = unused SIL days this year (app leave records) × the sheet's
- * latest daily rate, for employees still active in the app (leavers are settled in final pay).
  */
 
 import * as XLSX from "xlsx";
-import { computeSilBalance, type SilLeaveRow } from "@/lib/sil-balance";
-import { ratePerDayAndHourFromProfile } from "@/lib/payslip-display";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 /** A week has at most 6 workdays; anything larger in a week column is a total typed in the wrong cell. */
@@ -109,69 +104,4 @@ export function matchAppEmployee(row: SheetEmployee, employees: AppEmployee[]): 
     return want.every((w) => have.includes(w));
   });
   return hits.find((e) => e.is_active) ?? hits[0] ?? null;
-}
-
-export type YearEndRow = {
-  key: string;
-  sheet: string;
-  name: string;
-  /** App employee this sheet row was matched to (null = not found; no SIL cash). */
-  employeeId: string | null;
-  code: string;
-  basic: number;
-  thirteenthMonth: number;
-  silUnusedDays: number;
-  dailyRate: number;
-  silCash: number;
-  total: number;
-  notes: string[];
-};
-
-export function buildYearEndRows(
-  sheetRows: SheetEmployee[],
-  employees: AppEmployee[],
-  leaves: SilLeaveRow[],
-  year: number
-): YearEndRow[] {
-  const leavesByEmployee = new Map<string, SilLeaveRow[]>();
-  for (const l of leaves) {
-    const list = leavesByEmployee.get(l.employee_id) ?? [];
-    list.push(l);
-    leavesByEmployee.set(l.employee_id, list);
-  }
-  return sheetRows.map((s, i) => {
-    const e = matchAppEmployee(s, employees);
-    const notes = [...s.skipped.map((a) => `Skipped ${a} (not a week's days)`)];
-    if (!e) notes.push("Not found in the app: no SIL cash");
-    else if (e.is_active === false) notes.push("Inactive in the app: SIL settled in final pay");
-    const getsSil = Boolean(e && e.is_active !== false);
-    const appRate = e
-      ? ratePerDayAndHourFromProfile({
-          employee_id: e.employee_id ?? "",
-          full_name: e.full_name ?? "",
-          salary_basis: e.salary_basis ?? null,
-          base_rate: e.base_rate ?? null,
-        }).perDay
-      : 0;
-    const dailyRate = round2(s.rate || appRate);
-    const silUnusedDays = getsSil
-      ? computeSilBalance(leavesByEmployee.get(e!.id) ?? [], String(year)).remaining
-      : 0;
-    const thirteenthMonth = round2(s.basic / 12);
-    const silCash = round2(silUnusedDays * dailyRate);
-    return {
-      key: `${s.sheet}:${i}`,
-      sheet: s.sheet,
-      name: s.name,
-      employeeId: e?.id ?? null,
-      code: e?.employee_id ?? s.code,
-      basic: s.basic,
-      thirteenthMonth,
-      silUnusedDays,
-      dailyRate,
-      silCash,
-      total: round2(thirteenthMonth + silCash),
-      notes,
-    };
-  });
 }

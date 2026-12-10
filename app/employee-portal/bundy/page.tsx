@@ -2189,7 +2189,7 @@ export default function BundyClockPage() {
                   "w-full py-4 md:py-6 text-base md:text-lg font-bold uppercase tracking-wider transition-all duration-200 min-h-[56px] md:min-h-[64px]",
                   currentEntry || !locationStatus?.isAllowed
                     ? "bg-muted text-muted-foreground/70 cursor-not-allowed border border-border"
-                    : "bg-success text-white shadow-md hover:bg-success active:scale-[0.98]"
+                    : "bg-success text-white shadow-md hover:bg-success/90 active:scale-[0.98]"
                 )}
                 aria-label={currentEntry ? "Already clocked in" : "Clock in"}
               >
@@ -2688,12 +2688,12 @@ const HolidayCalendar = memo(
     );
 
     const leaveColor = (label: string) => {
-      if (label === "SIL") return "bg-success/10 border-success/30 text-success";
+      if (label === "SIL") return "bg-info/10 border-info/30 text-info";
       if (label === "Maternity Leave")
         return "bg-purple-50 border-purple-200 text-purple-800";
       if (label === "Paternity Leave")
         return "bg-cyan-50 border-cyan-200 text-cyan-800";
-      return "bg-success/10 border-success/30 text-success";
+      return "bg-info/10 border-info/30 text-info";
     };
 
     const statusColor = (type: CalendarEntryType) => {
@@ -2736,7 +2736,7 @@ const HolidayCalendar = memo(
                 <span>Reg hol</span>
               </span>
               <span className="inline-flex items-center gap-0.5">
-                <span className="w-2 h-2 rounded-full bg-warning/40" aria-hidden />
+                <span className="w-2 h-2 rounded-full bg-warning/80" aria-hidden />
                 <span>Spec hol</span>
               </span>
               <span className="inline-flex items-center gap-0.5">
@@ -2748,7 +2748,7 @@ const HolidayCalendar = memo(
                 <span>Present</span>
               </span>
               <span className="inline-flex items-center gap-0.5">
-                <span className="w-2 h-2 rounded-full bg-success/60" aria-hidden />
+                <span className="w-2 h-2 rounded-full bg-info/60" aria-hidden />
                 <span>Leave</span>
               </span>
             </div>
@@ -2824,7 +2824,13 @@ const HolidayCalendar = memo(
                     )}
                     {badge && (
                       <div className="flex-shrink-0 flex justify-center">
-                        <div className="text-[6px] px-0.5 py-0 rounded-full bg-purple-600/15 text-purple-700 border border-purple-200 font-semibold w-fit leading-tight">
+                        <div
+                          className={`text-[6px] px-0.5 py-0 rounded-full border font-semibold w-fit leading-tight ${
+                            holiday?.type === "regular"
+                              ? "bg-purple-600/15 text-purple-700 border-purple-200"
+                              : "bg-warning/15 text-foreground border-warning/40"
+                          }`}
+                        >
                           {holiday?.type === "regular" ? "Reg" : "Spec"}
                         </div>
                       </div>

@@ -408,7 +408,7 @@ export function LocationConfirmationModal({
             }
             className={cn(
               epFormActionButton,
-              "bg-success hover:bg-success disabled:opacity-50 disabled:cursor-not-allowed"
+              "bg-success hover:bg-success/90 disabled:opacity-50 disabled:cursor-not-allowed"
             )}
           >
             {isConfirming ? (

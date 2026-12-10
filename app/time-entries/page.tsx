@@ -50,7 +50,7 @@ import { OfficeLocation, resolveLocationDetails } from "@/lib/location";
 import { EmployeeAvatar } from "@/components/EmployeeAvatar";
 import { determineDayType, normalizeHolidays } from "@/utils/holidays";
 import { fetchHolidaysRange } from "@/lib/holidays/fetchHolidays";
-import { regularHoursFromBundyClockPair } from "@/utils/business-hours";
+import { getManilaDateKeyFromIso, regularHoursFromBundyClockPair } from "@/utils/business-hours";
 import { getDayTypeLabel } from "@/utils/payroll-calculator";
 import { useUserRole } from "@/lib/hooks/useUserRole";
 import { useAssignedGroups } from "@/lib/hooks/useAssignedGroups";
@@ -310,14 +310,13 @@ export default function TimeEntriesPage() {
   const canEditTime = isAdmin;
 
   const getDayType = (clockInTime: string, employeeId?: string): string => {
-    const dateString = format(new Date(clockInTime), "yyyy-MM-dd");
+    const dateString = getManilaDateKeyFromIso(clockInTime);
 
     // Ensure holidays are available
     if (!holidays || holidays.length === 0) {
       // If holidays not loaded yet, check if it's Sunday as fallback
       // But only for office-based employees
-      const dayOfWeek = new Date(clockInTime).getDay();
-      if (dayOfWeek === 0) {
+      if (new Date(`${dateString}T12:00:00+08:00`).getUTCDay() === 0) {
         // Check if employee is client-based
         if (employeeId) {
           const empInfo = employeeInfoMap.get(employeeId);
@@ -349,7 +348,8 @@ export default function TimeEntriesPage() {
       if (empInfo) {
         isClientBased = empInfo.employee_type === "client-based";
         // Check if this date is a rest day for this employee
-        isRestDay = empInfo.restDays.get(dateString) || false;
+        // undefined (not false) lets determineDayType default Sunday to rest day, as payroll does.
+        isRestDay = empInfo.restDays.get(dateString);
       }
     }
 

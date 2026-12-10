@@ -14,6 +14,8 @@ Owner: **Claude** = code or SQL a session can do (production SQL still needs the
 
 ## Decisions for HR / payroll (You)
 
+- **2027 holidays missing** (You). The `holidays` table ends 2026-12-31 and the fallback list has no 2027, so the Dec 30–Jan 5 payroll treats Jan 1 as a workday. Add 2027 regular holidays (SQL given 2026-12-11) before that run, and Eid'l Fitr, Eid'l Adha and special days once the proclamation is out.
+- **Forgotten clock-outs paid as full days** (You). The 23h auto clock-out closes the shift and payroll pays the full schedule. Since late Oct, 46 paid days (435 BH) were closed only this way, with no FTL or OT. Decide whether payroll should hold these days until an FTL or HR time-out.
 - **OT approved after its payslip was made** (HR). Payroll counts only OT already approved when it runs. Paid payslips missing OT (5h): employee 83 Nov 9 (1h) and Nov 27 (2h), 2025-011 Nov 12 (1h), 2024-003 Nov 17 (1h). Older draft payslips Jun–Sep miss 40.5h across 2020-007, 2024-003, 2024-008, 2025-005, 2023-001 and AX 2025-003; check whether those weeks were paid outside the system. Decide: adjust in the next payroll, and whether late approvals should go to the next cutoff automatically.
 11. One employee has no portal password and can't sign in until HR sets one.
 24. Carizza Leonardo (2024-008) has no real time-out for her Nov 6 shift (in 04:52; the 05:19 Nov 7 out is the system auto-close). She files a failure-to-log, or HR enters her actual time-out, before that cutoff is paid.
@@ -25,6 +27,7 @@ Owner: **Claude** = code or SQL a session can do (production SQL still needs the
 
 ## Done
 
+- 2026-12-11 Payslips keep approved Saturday OT in half-hour steps (the payslip mapper floored it to whole hours: Nov 28 paid 1 instead of 1.5 for AX 2025-019 and 7 instead of 7.5 for 2024-008; Aug–Sep drafts short the same way). Time entries labels Sundays as rest days again and dates punches in Manila time. Tests: `utils/__tests__/payslip-saturday-ot.test.ts`.
 - 2026-12-11 Time entries shows holidays. It used an empty holiday list (left over from the fork), so every holiday showed "Regular Day" (Dec 8 among them); it now reads the `holidays` table through `fetchHolidaysRange` like payroll. Audit the same day: payroll paid approved weekday OT on 327 of 345 days; the 18 short days were approved after the payslip was made (see Decisions).
 - 2026-12-11 Time entries shows approved OT on weekdays. The day metrics kept approved OT only for Saturdays and set OT to 0 Monday–Friday, so a weekday with an approved OT filing showed OT 0.00 (payroll and Timesheet already paid it). Test: `utils/__tests__/business-hours-undertime.test.ts`.
 - 2026-12-11 Night diff and OT count only from approved OT requests. The timesheet generator used to fall back to raw punch ND/OT whenever a caller passed no approved-OT map (portal live preview, and payroll/auto-generate for employees with no approved OT), so an unapproved late time-out or auto-closed session earned night diff. Employee portal copy moved to sentence case.

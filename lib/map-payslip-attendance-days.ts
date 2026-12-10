@@ -1,5 +1,5 @@
 import { getDay, parseISO } from "date-fns";
-import { creditWorkHoursHalfHour } from "@/utils/overtime";
+import { creditOvertimeHours, creditWorkHoursHalfHour } from "@/utils/overtime";
 import type { DayType } from "@/utils/payroll-calculator";
 
 export type ClockEntryForPayslipMap = {
@@ -81,7 +81,7 @@ export function mapPayslipAttendanceDays(
     if (isSaturday) {
       regularHours = 0;
       // OT from approved filings only (generator); do not promote Saturday clock punches to OT.
-      overtimeHours = creditWorkHoursHalfHour(Math.round(overtimeHours * 100) / 100);
+      overtimeHours = creditOvertimeHours(Math.round(overtimeHours * 100) / 100);
     } else {
       regularHours = workedHours;
     }

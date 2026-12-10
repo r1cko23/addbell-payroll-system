@@ -49,6 +49,7 @@ import { getBiMonthlyPeriodEnd } from "@/utils/bimonthly";
 import { OfficeLocation, resolveLocationDetails } from "@/lib/location";
 import { EmployeeAvatar } from "@/components/EmployeeAvatar";
 import { determineDayType, normalizeHolidays } from "@/utils/holidays";
+import { fetchHolidaysRange } from "@/lib/holidays/fetchHolidays";
 import { regularHoursFromBundyClockPair } from "@/utils/business-hours";
 import { getDayTypeLabel } from "@/utils/payroll-calculator";
 import { useUserRole } from "@/lib/hooks/useUserRole";
@@ -555,9 +556,6 @@ export default function TimeEntriesPage() {
       });
       const sessions = sessionsResult.slice(0, 1000);
 
-      // Holidays: use in-app fallback only (no holidays table in schema)
-      const holidayData: Array<{ holiday_date: string; name: string; is_regular: boolean }> = [];
-
       const employeeIds = Array.from(new Set(sessions.map((s) => s.employee_id).filter(Boolean))) as string[];
       const { data: employeesData } = employeeIds.length
         ? await supabase
@@ -588,23 +586,11 @@ export default function TimeEntriesPage() {
 
       console.log("Fetched entries:", filteredData?.length || 0, "entries");
 
-      const holidaysArray = holidayData;
-
-      // Normalize holidays to ensure consistent date format
-      const { normalizeHolidays } = await import("@/utils/holidays");
-      const formattedHolidays: HolidayEntry[] = normalizeHolidays(
-        (holidaysArray || []).map((holiday) => ({
-          date: holiday.holiday_date,
-          name: holiday.name,
-          type: holiday.is_regular ? "regular" : "non-working",
-        }))
-      );
-
-      // Debug: Log holidays for December
-      const decHolidays = formattedHolidays.filter(h => h.date.includes("12-"));
-      if (decHolidays.length > 0) {
-        console.log("December holidays loaded:", decHolidays);
-      }
+      // Same holiday source as payroll, so the Holiday column matches the payslip.
+      const formattedHolidays: HolidayEntry[] = await fetchHolidaysRange(supabase as any, {
+        start: periodStartStr,
+        end: periodEndStr,
+      });
 
       // Filter entries by date in Asia/Manila timezone (same as Timesheet and Payslip pages)
       // This ensures entries appear on the correct dates

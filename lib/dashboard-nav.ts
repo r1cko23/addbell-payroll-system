@@ -8,6 +8,8 @@ export type DashboardNavItem = {
   permissionModule?: ModuleName;
   approverOnly?: boolean;
   adminOnly?: boolean;
+  /** Also shown to anyone with salary access (e.g. the payroll approver), whatever the module. */
+  salaryAccess?: boolean;
 };
 
 export type DashboardNavGroup = {
@@ -23,6 +25,7 @@ export type DashboardNavFilterContext = {
   isApprover: boolean;
   isViewer: boolean;
   isAdmin: boolean;
+  canAccessSalaryInfo?: boolean;
   canRead: (module: ModuleName) => boolean;
 };
 
@@ -61,8 +64,9 @@ export const DASHBOARD_NAV_GROUPS: readonly DashboardNavGroup[] = [
     label: "People",
     items: [
       { name: "Employees", href: "/employees", permissionModule: "employees" },
-      { name: "Payroll", href: "/payroll", permissionModule: "payslips" },
-      { name: "Payout runs", href: "/payroll/runs", permissionModule: "payslips" },
+      { name: "Payroll", href: "/payroll", permissionModule: "payslips", salaryAccess: true },
+      { name: "Payout runs", href: "/payroll/runs", permissionModule: "payslips", salaryAccess: true },
+      { name: "Debit memos", href: "/payroll/debit-memos", permissionModule: "payslips", salaryAccess: true },
       { name: "Loans", href: "/loans", permissionModule: "loans" },
       { name: "Payslips", href: "/payslips", permissionModule: "payslips" },
     ],
@@ -146,9 +150,11 @@ export function filterDashboardNavGroups(
   return groups
     .map((group) => {
       if (ctx.isHR && group.label === "Projects") return null;
-      if (ctx.isOperationsManager && group.label === "People") return null;
+      const salaryOnlyGroup = ctx.isOperationsManager && group.label === "People";
 
       const filteredItems = group.items.filter((item) => {
+        if (item.salaryAccess && ctx.canAccessSalaryInfo) return true;
+        if (salaryOnlyGroup) return false;
         if (item.adminOnly && !ctx.isAdmin) return false;
         if (item.approverOnly && !isFundRequestApproverRole(ctx.role)) {
           return false;

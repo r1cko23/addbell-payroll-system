@@ -8,7 +8,6 @@
 import { computeSilBalance, type SilLeaveRow } from "@/lib/sil-balance";
 import { ratePerDayAndHourFromProfile } from "@/lib/payslip-display";
 import { matchAppEmployee, type AppEmployee, type SheetEmployee } from "@/lib/year-end-payout";
-import type { BdoAtmCreditRow } from "@/lib/bdo-atm-credit-file";
 
 export type PayoutRunKind = "thirteenth_month" | "sil_conversion" | "bonus";
 export type PayoutRunStatus = "draft" | "posted" | "void";
@@ -51,7 +50,7 @@ export const canRebuildPayoutRun = (status: PayoutRunStatus) => status === "draf
 export const canPostPayoutRun = (run: Pick<PayoutRun, "status" | "record_count">) =>
   run.status === "draft" && run.record_count > 0;
 export const canVoidPayoutRun = (status: PayoutRunStatus) => status === "draft";
-/** The bank file comes only from a posted run, so a draft can't be paid and then changed. */
+/** Posted runs go to the debit memo queue, which makes the bank file; a draft can't be paid and then changed. */
 export const canDownloadPayoutRunBdoFile = (status: PayoutRunStatus) => status === "posted";
 
 /** 13th month = basic in HR's sheet ÷ 12, matched to app employees for their bank accounts. */
@@ -132,23 +131,4 @@ export function bonusLines(
       lines.push({ employee_id: e.id, name, code: e.employee_id, sheet: null, basis: 0, daily_rate: null, amount, notes: [] });
   }
   return { lines, errors };
-}
-
-/**
- * Splits a run's payable lines into BDO file rows and people to pay another way
- * (no app match or no BDO account number), so one missing account doesn't block the file.
- */
-export function bdoRowsForRun(
-  lines: PayoutRunLine[],
-  accountByEmployeeId: Map<string, string | null>
-): { rows: BdoAtmCreditRow[]; payOtherWay: PayoutRunLine[] } {
-  const rows: BdoAtmCreditRow[] = [];
-  const payOtherWay: PayoutRunLine[] = [];
-  for (const l of lines) {
-    if (l.amount <= 0) continue;
-    const account = l.employee_id ? accountByEmployeeId.get(l.employee_id) : null;
-    if (account && account.replace(/\D/g, "")) rows.push({ name: l.name, accountNo: account, amount: l.amount });
-    else payOtherWay.push(l);
-  }
-  return { rows, payOtherWay };
 }

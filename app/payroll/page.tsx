@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import { formatCurrency } from "@/utils/format";
 import {
   buildPayrollRunFormFromWeekStart,
   formatWeeklyPeriod,
@@ -54,7 +55,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { generatePayrollRunTemplatePDF } from "@/utils/payroll-run-pdf";
 import type { PayrollEntrySummary } from "@/lib/ph-payroll/payroll-entry-validation";
-import { deriveAddbellCutoffHub } from "@/lib/payroll/addbell-cutoff-hub";
+import { canApprovePayroll, deriveAddbellCutoffHub } from "@/lib/payroll/addbell-cutoff-hub";
 import { CutoffStepper } from "@/components/payroll/CutoffStepper";
 import { CutoffGuide } from "@/components/payroll/CutoffGuide";
 import { BdoCreditFilePanel } from "@/components/payroll/BdoCreditFilePanel";
@@ -73,6 +74,12 @@ interface PayrollRun {
   total_gross?: number;
   total_net?: number;
   selected_employee_ids?: string[] | null;
+  submitted_by?: string | null;
+  submitted_at?: string | null;
+  returned_at?: string | null;
+  return_reason?: string | null;
+  approved_by?: string | null;
+  approved_at?: string | null;
 }
 
 interface Employee {
@@ -124,6 +131,7 @@ interface Payslip {
 const statusStyles: Record<string, string> = {
   draft: "border-border bg-muted/70 text-foreground",
   processing: "border-primary/25 bg-primary/10 text-primary",
+  submitted: "border-amber-300 bg-amber-50 text-amber-800",
   finalized: "border-primary/25 bg-primary/10 text-primary",
   cancelled: "border-destructive/30 bg-destructive/10 text-destructive",
 };
@@ -131,7 +139,8 @@ const statusStyles: Record<string, string> = {
 export default function PayrollPage() {
   const supabase = createClient();
   const { profile, loading: profileLoading } = useProfile();
-  const { isManagement, isHR, isAdmin, canAccessSalaryInfo } = useUserRole();
+  const { role, isManagement, isHR, isAdmin, canAccessSalaryInfo } = useUserRole();
+  const canApprove = canApprovePayroll(role, canAccessSalaryInfo);
   const searchParams = useSearchParams();
   const runIdFromQuery = searchParams.get("run_id");
   const userId = profile?.id ?? null;
@@ -199,6 +208,7 @@ export default function PayrollPage() {
   const [loadingValidation, setLoadingValidation] = useState(false);
   const [hubTab, setHubTab] = useState<"hours" | "register" | "downloads" | "bdo">("hours");
   const [hoursIssue, setHoursIssue] = useState<"" | "missing_rate" | "zero_hours">("");
+  const [debitMemo, setDebitMemo] = useState<{ id: string; status: string } | null>(null);
   const cutoffHub = useMemo(() => {
     const rows = payrollValidation?.rows ?? [];
     return deriveAddbellCutoffHub({
@@ -208,8 +218,13 @@ export default function PayrollPage() {
       missingRate: rows.filter((row) => !row.hasRate).length,
       zeroHours: rows.filter((row) => row.clockEntryCount === 0).length,
       payslipCount: payslips.length,
+      blocked: payrollValidation?.blocked ?? 0,
+      warnings: payrollValidation?.warning ?? 0,
+      canApprove,
+      returnReason: selectedRun?.return_reason ?? null,
+      debitMemoStatus: debitMemo?.status ?? null,
     });
-  }, [payrollValidation, payslips.length, selectedRun?.status]);
+  }, [payrollValidation, payslips.length, selectedRun?.status, selectedRun?.return_reason, canApprove, debitMemo?.status]);
 
   function jumpToCutoffSection(sectionId: string) {
     if (sectionId === "cutoff-downloads") setHubTab("downloads");
@@ -223,9 +238,18 @@ export default function PayrollPage() {
       void generatePayslips();
       return;
     }
-    if (cutoffHub.primary.id === "finalize") {
+    if (cutoffHub.primary.id === "submit") {
       setHubTab("register");
-      void finalizeRun();
+      void submitRun();
+      return;
+    }
+    if (cutoffHub.primary.id === "approve") {
+      setHubTab("register");
+      void approveRun();
+      return;
+    }
+    if (cutoffHub.primary.id === "debit_memo") {
+      window.location.href = debitMemo ? `/payroll/debit-memos?memo=${debitMemo.id}` : "/payroll/debit-memos";
       return;
     }
     jumpToCutoffSection(cutoffHub.primary.sectionId);
@@ -563,6 +587,18 @@ export default function PayrollPage() {
 
   async function openRunDetail(run: PayrollRun) {
     setSelectedRun(run);
+    setDebitMemo(null);
+    if (run.status === "finalized" && canAccessSalaryInfo) {
+      void supabase
+        .from("debit_memos" as any)
+        .select("id, status")
+        .eq("payroll_run_id", run.id)
+        .maybeSingle()
+        .then(({ data, error }) => {
+          if (error) toast.error(`Couldn't load the debit memo: ${error.message}`);
+          else setDebitMemo((data as any) ?? null);
+        });
+    }
     setLoadingPayslips(true);
     void loadPayrollValidation(run);
     try {
@@ -626,10 +662,11 @@ export default function PayrollPage() {
       }
       console.log("generate-payslips response:", json);
 
-      await supabase
+      const { error: statusError } = await supabase
         .from("payroll_runs")
         .update({ status: "processing" } as never)
         .eq("id", selectedRun.id);
+      if (statusError) throw new Error(`Payslips built, but the run status wasn't updated: ${statusError.message}`);
 
       const skipped = Array.isArray(json?.skipped) ? json.skipped : [];
 
@@ -647,25 +684,67 @@ export default function PayrollPage() {
     }
   }
 
-  async function finalizeRun() {
-    if (!selectedRun) return;
-    try {
-      const { error } = await supabase.from("payroll_runs").update({ status: "finalized" } as never).eq("id", selectedRun.id);
-      if (error) throw error;
-      const { error: slipError } = await supabase
-        .from("payslips")
-        .update({ status: "paid" } as never)
-        .eq("payroll_run_id", selectedRun.id);
-      if (slipError) {
-        toast.error(`Run finalized, but payslips were not marked paid: ${slipError.message}`);
-      } else {
-        toast.success("Payroll run finalized.");
-      }
-      setSelectedRun({ ...selectedRun, status: "finalized" });
-      await reloadPayrollRuns();
-    } catch (error: any) {
-      toast.error(error.message || "Failed to finalize");
+  async function refreshSelectedRun(id: string) {
+    const { data, error } = await supabase.from("payroll_runs").select("*").eq("id", id).single();
+    if (error) {
+      toast.error(`Couldn't reload the run: ${error.message}`);
+      return;
     }
+    await openRunDetail(data as PayrollRun);
+    await reloadPayrollRuns();
+  }
+
+  async function submitRun() {
+    if (!selectedRun) return;
+    if (!window.confirm(`Submit this register (${payslips.length} payslips) for approval? You can't rebuild it until the approver returns it.`)) return;
+    setProcessing(true);
+    const { error } = await supabase.rpc("submit_payroll_run" as any, { p_run_id: selectedRun.id });
+    setProcessing(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success("Submitted for approval.");
+    await refreshSelectedRun(selectedRun.id);
+  }
+
+  async function approveRun() {
+    if (!selectedRun) return;
+    const net = payslips.reduce((sum, p) => sum + Number(p.net_pay || 0), 0);
+    if (
+      !window.confirm(
+        `Approve and post this payroll? ${payslips.length} payslips, net ${formatCurrency(net)}. Posting locks the run and sends it to the debit memo queue.`
+      )
+    )
+      return;
+    setProcessing(true);
+    const { error } = await supabase.rpc("approve_payroll_run" as any, { p_run_id: selectedRun.id });
+    setProcessing(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success("Payroll approved and posted. It's in the debit memo queue.");
+    await refreshSelectedRun(selectedRun.id);
+  }
+
+  async function returnRun() {
+    if (!selectedRun) return;
+    const reason = window.prompt("Why are you returning this register? HR will see this.");
+    if (reason === null) return;
+    if (!reason.trim()) {
+      toast.error("Give a reason for returning it.");
+      return;
+    }
+    setProcessing(true);
+    const { error } = await supabase.rpc("return_payroll_run" as any, { p_run_id: selectedRun.id, p_reason: reason });
+    setProcessing(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success("Returned to HR.");
+    await refreshSelectedRun(selectedRun.id);
   }
 
   async function cancelRun() {
@@ -951,6 +1030,36 @@ export default function PayrollPage() {
               )}
             </TabsContent>
             <TabsContent value="register" id="payroll-register" className="space-y-4">
+          {selectedRun.status === "processing" && selectedRun.return_reason && (
+            <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              Returned by the approver{selectedRun.returned_at ? ` on ${format(new Date(selectedRun.returned_at), "MMM d, h:mm a")}` : ""}:{" "}
+              {selectedRun.return_reason}
+            </div>
+          )}
+          {selectedRun.status === "submitted" && (
+            <HStack justify="between" align="center" className="flex-wrap gap-2 rounded-md border border-amber-300 bg-amber-50 p-3">
+              <span className="text-sm text-amber-900">
+                Waiting for approval
+                {selectedRun.submitted_at ? `, submitted ${format(new Date(selectedRun.submitted_at), "MMM d, h:mm a")}` : ""}.
+                {!canApprove && " You can't rebuild it until the approver returns it."}
+              </span>
+              {canApprove && (
+                <HStack gap="2">
+                  <Button variant="outline" onClick={returnRun} disabled={processing}>
+                    Return to HR
+                  </Button>
+                  <Button onClick={approveRun} disabled={processing}>
+                    Approve and post
+                  </Button>
+                </HStack>
+              )}
+            </HStack>
+          )}
+          {selectedRun.status === "finalized" && selectedRun.approved_at && (
+            <Caption className="block text-muted-foreground">
+              Approved and posted {format(new Date(selectedRun.approved_at), "MMM d, yyyy h:mm a")}. Locked.
+            </Caption>
+          )}
           {(selectedRun.status === "draft" || selectedRun.status === "processing") && (
             <HStack justify="end">
               {validationError && (

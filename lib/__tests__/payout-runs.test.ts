@@ -1,5 +1,4 @@
 import {
-  bdoRowsForRun,
   bonusLines,
   payoutRunTitle,
   canDownloadPayoutRunBdoFile,
@@ -77,20 +76,6 @@ describe("run lifecycle", () => {
     expect(canDownloadPayoutRunBdoFile("posted")).toBe(true);
     expect(canDownloadPayoutRunBdoFile("draft")).toBe(false);
     expect(canDownloadPayoutRunBdoFile("void")).toBe(false);
-  });
-});
-
-describe("BDO rows for a run", () => {
-  test("people without a BDO account are listed to pay another way, not blocking the file", () => {
-    const line = (employee_id: string | null, amount: number) => ({
-      employee_id, name: employee_id ?? "Not in app", code: null, sheet: null, basis: 0, daily_rate: null, amount, notes: [],
-    });
-    const { rows, payOtherWay } = bdoRowsForRun(
-      [line("e", 100), line("m", 50), line(null, 25), line("z", 0)],
-      new Map([["e", "0012-3456-7890"], ["m", null]])
-    );
-    expect(rows).toEqual([{ name: "e", accountNo: "0012-3456-7890", amount: 100 }]);
-    expect(payOtherWay.map((l) => l.name)).toEqual(["m", "Not in app"]);
   });
 });
 

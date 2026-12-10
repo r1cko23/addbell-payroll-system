@@ -125,9 +125,14 @@ export async function POST(req: NextRequest) {
     if (!run) {
       return NextResponse.json({ error: "Payroll run not found" }, { status: 404 });
     }
-    if (run.status === "finalized" || run.status === "cancelled") {
+    if (run.status === "finalized" || run.status === "cancelled" || run.status === "submitted") {
       return NextResponse.json(
-        { error: `This payroll run is ${run.status} and cannot be rebuilt.` },
+        {
+          error:
+            run.status === "submitted"
+              ? "This payroll run is waiting for approval. The approver has to return it before it can be rebuilt."
+              : `This payroll run is ${run.status} and cannot be rebuilt.`,
+        },
         { status: 409 }
       );
     }

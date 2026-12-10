@@ -27,6 +27,7 @@ export async function middleware(req: NextRequest) {
     "/employees",
     "/timesheet",
     "/payslips",
+    "/payroll",
     "/deductions",
     "/settings",
     "/overtime-approval",

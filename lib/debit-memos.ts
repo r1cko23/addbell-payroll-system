@@ -1,0 +1,115 @@
+/**
+ * Debit memo queue (GP-HRIS's Debit Memo Queue, one company): every posted payroll run and
+ * posted 13th month / SIL / bonus run gets a memo with its BDO lines frozen at post.
+ * queued → prepared (HR) → approved (approver, not the preparer) → awaiting_ref (BDO file made)
+ * → confirmed (BDO reference pasted). The approver can return a prepared memo or void it before
+ * the file. The database enforces all of this (debit_memos_guard); these gates only drive the UI.
+ */
+
+import * as XLSX from "xlsx";
+import { buildBdoAtmCreditTxt, type BdoAtmCreditResult } from "@/lib/bdo-atm-credit-file";
+
+export type DebitMemoStatus = "queued" | "prepared" | "approved" | "awaiting_ref" | "confirmed" | "void";
+
+export type DebitMemoLine = { employee_id: string | null; name: string; code: string | null; account: string; amount: number };
+
+export type DebitMemo = {
+  id: string;
+  source: "payroll" | "payout";
+  payroll_run_id: string | null;
+  payout_run_id: string | null;
+  title: string;
+  status: DebitMemoStatus;
+  lines: DebitMemoLine[];
+  record_count: number;
+  total_amount: number;
+  other_count: number;
+  other_amount: number;
+  created_at: string;
+  prepared_by: string | null;
+  prepared_at: string | null;
+  returned_at: string | null;
+  return_reason: string | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  file_name: string | null;
+  upload_date: string | null;
+  batch_no: number | null;
+  file_at: string | null;
+  bdo_reference: string | null;
+  confirmed_by: string | null;
+  confirmed_at: string | null;
+  voided_at: string | null;
+  void_reason: string | null;
+};
+
+export const DEBIT_MEMO_STATUS_LABELS: Record<DebitMemoStatus, string> = {
+  queued: "To prepare",
+  prepared: "To approve",
+  approved: "Make BDO file",
+  awaiting_ref: "Waiting for BDO reference",
+  confirmed: "Paid",
+  void: "Void",
+};
+
+export type DebitMemoActor = { userId: string; canAccessSalary: boolean; canApprove: boolean };
+
+export const canPrepareDebitMemo = (m: Pick<DebitMemo, "status">, a: DebitMemoActor) =>
+  a.canAccessSalary && m.status === "queued";
+
+export const canApproveDebitMemo = (m: Pick<DebitMemo, "status" | "prepared_by">, a: DebitMemoActor) =>
+  a.canApprove && m.status === "prepared" && m.prepared_by !== a.userId;
+
+export const canReturnDebitMemo = (m: Pick<DebitMemo, "status">, a: DebitMemoActor) =>
+  a.canApprove && m.status === "prepared";
+
+export const canVoidDebitMemo = (m: Pick<DebitMemo, "status">, a: DebitMemoActor) =>
+  a.canApprove && (m.status === "queued" || m.status === "prepared" || m.status === "approved");
+
+/** The BDO file is made after approval and can be made again (new date or batch) until confirmed. */
+export const canMakeDebitMemoFile = (m: Pick<DebitMemo, "status" | "record_count">, a: DebitMemoActor) =>
+  a.canAccessSalary && (m.status === "approved" || m.status === "awaiting_ref") && m.record_count > 0;
+
+export const canConfirmDebitMemo = (m: Pick<DebitMemo, "status">, a: DebitMemoActor) =>
+  a.canAccessSalary && m.status === "awaiting_ref";
+
+export function debitMemoBdoFile(
+  memo: Pick<DebitMemo, "lines">,
+  input: { uploadDate: string; batchNo: number; today: string }
+): BdoAtmCreditResult {
+  return buildBdoAtmCreditTxt({
+    ...input,
+    rows: memo.lines.map((l) => ({ name: l.name, accountNo: l.account, amount: Number(l.amount) })),
+  });
+}
+
+/** Debit memo workbook: SUMMARY (what the company account is debited) and ATM (one row per person). */
+export function debitMemoWorkbook(
+  memo: DebitMemo,
+  names: { preparedBy?: string | null; approvedBy?: string | null }
+): XLSX.WorkBook {
+  const summary = [
+    ["Add-bell Technical Services, Inc."],
+    ["Debit memo", memo.title],
+    [],
+    ["BDO ATM credit", memo.record_count, Number(memo.total_amount)],
+    ["Not in the BDO file (no BDO account)", memo.other_count, Number(memo.other_amount)],
+    ["Total", memo.record_count + memo.other_count, Number(memo.total_amount) + Number(memo.other_amount)],
+    [],
+    ["BDO file", memo.file_name ?? ""],
+    ["Upload date", memo.upload_date ?? ""],
+    ["BDO reference", memo.bdo_reference ?? ""],
+    [],
+    ["Prepared by", names.preparedBy ?? "", memo.prepared_at?.slice(0, 10) ?? ""],
+    ["Approved by", names.approvedBy ?? "", memo.approved_at?.slice(0, 10) ?? ""],
+  ];
+  const atm = [
+    ["Employee ID", "Name", "BDO account", "Amount"],
+    ...memo.lines.map((l) => [l.code ?? "", l.name, l.account, Number(l.amount)]),
+    ["", "Total", "", Number(memo.total_amount)],
+  ];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summary), "SUMMARY");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(atm), "ATM");
+  return wb;
+}

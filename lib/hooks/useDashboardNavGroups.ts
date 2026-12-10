@@ -27,6 +27,7 @@ export function useDashboardNavGroups(): {
     isApprover,
     isViewer,
     isAdmin,
+    canAccessSalaryInfo,
     loading: roleLoading,
   } = useUserRole();
   const { canRead, loading: permissionsLoading } = usePermissions();
@@ -42,6 +43,7 @@ export function useDashboardNavGroups(): {
       isApprover,
       isViewer,
       isAdmin,
+      canAccessSalaryInfo,
       canRead,
     });
   }, [
@@ -53,6 +55,7 @@ export function useDashboardNavGroups(): {
     isApprover,
     isViewer,
     isAdmin,
+    canAccessSalaryInfo,
     canRead,
   ]);
 

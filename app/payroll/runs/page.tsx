@@ -21,10 +21,8 @@ import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/utils/format";
 import { SIL_LEAVE_COLUMNS, currentSilYear, type SilLeaveRow } from "@/lib/sil-balance";
 import { parseThirteenthMonthWorkbook, type AppEmployee } from "@/lib/year-end-payout";
-import { buildBdoAtmCreditTxt } from "@/lib/bdo-atm-credit-file";
 import {
   PAYOUT_RUN_KIND_LABELS,
-  bdoRowsForRun,
   bonusLines,
   payoutRunTitle,
   canDownloadPayoutRunBdoFile,
@@ -39,7 +37,6 @@ import {
 
 const RUN_COLUMNS = "id, kind, year, name, status, source_file, record_count, total_amount, created_at, posted_at, voided_at";
 const EMPLOYEE_COLUMNS = "id, employee_id, full_name, salary_basis, base_rate, is_active, bank_account_number";
-const manilaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
 
 const STATUS_BADGE: Record<PayoutRun["status"], "pending" | "success" | "outline"> = {
   draft: "pending",
@@ -69,8 +66,6 @@ export default function PayoutRunsPage() {
   const [bonusAmounts, setBonusAmounts] = useState<Record<string, string>>({});
   const [bonusFilter, setBonusFilter] = useState("");
 
-  const [uploadDate, setUploadDate] = useState(manilaToday);
-  const [batchNo, setBatchNo] = useState("1");
 
   const selected = runs?.find((r) => r.id === selectedId) ?? null;
 
@@ -260,33 +255,6 @@ export default function PayoutRunsPage() {
     await loadRuns();
   }
 
-  async function downloadBdo() {
-    if (!lines) return;
-    setBusy("bdo");
-    try {
-      const employees = await fetchEmployees();
-      const accounts = new Map(employees.map((e) => [e.id, e.bank_account_number]));
-      const { rows, payOtherWay } = bdoRowsForRun(lines, accounts);
-      const built = buildBdoAtmCreditTxt({ uploadDate, batchNo: Number(batchNo), today: manilaToday(), rows });
-      if (!built.ok) throw new Error(built.error);
-      const url = URL.createObjectURL(new Blob([built.text], { type: "text/plain;charset=utf-8" }));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = built.filename;
-      a.click();
-      URL.revokeObjectURL(url);
-      const other = payOtherWay.length;
-      toast.success(
-        `Downloaded ${built.filename}: ${built.recordCount} people, ${formatCurrency(built.totalAmount)}.` +
-          (other ? ` ${other} without a BDO account need another payment method.` : "")
-      );
-    } catch (e: any) {
-      toast.error(e?.message || "Couldn't build the BDO file");
-    } finally {
-      setBusy(null);
-    }
-  }
-
   const bdoSplit = useMemo(() => {
     if (!lines) return null;
     const noAccount = lines.filter((l) => l.amount > 0 && !l.employee_id);
@@ -311,7 +279,7 @@ export default function PayoutRunsPage() {
       <div className={cn("mx-auto w-full max-w-6xl", dbPageWrapper)}>
         <DashboardPageHeader
           title="Payout runs"
-          description="13th month, SIL conversion and bonuses, paid apart from the weekly payroll. Build a draft, check it, post it, then download the BDO file."
+          description="13th month, SIL conversion and bonuses, paid apart from the weekly payroll. Build a draft, check it, then post it to the debit memo queue."
           actions={
             <Link href="/payroll" className="text-sm font-medium text-primary hover:underline">
               Back to payroll
@@ -440,28 +408,18 @@ export default function PayoutRunsPage() {
                 </Button>
               )}
               {canDownloadPayoutRunBdoFile(selected.status) && (
-                <>
-                  <label className="text-sm">
-                    <span className="mb-1 block text-muted-foreground">Upload date</span>
-                    <Input type="date" value={uploadDate} onChange={(e) => setUploadDate(e.target.value)} className="w-40" />
-                  </label>
-                  <label className="text-sm">
-                    <span className="mb-1 block text-muted-foreground">Batch</span>
-                    <Input type="number" min={1} max={99} value={batchNo} onChange={(e) => setBatchNo(e.target.value)} className="w-20" />
-                  </label>
-                  <Button onClick={downloadBdo} disabled={busy !== null || !lines}>
-                    Download BDO file
-                  </Button>
-                </>
+                <Button asChild variant="outline">
+                  <Link href="/payroll/debit-memos">Open debit memo queue</Link>
+                </Button>
               )}
             </HStack>
             {selected.status === "draft" && (
-              <BodySmall className="text-muted-foreground">Post the run to download its BDO file.</BodySmall>
+              <BodySmall className="text-muted-foreground">Posting sends the run to the debit memo queue, where the BDO file is made after approval.</BodySmall>
             )}
             {bdoSplit && bdoSplit.notInApp > 0 && (
               <BodySmall className="text-muted-foreground">
                 {bdoSplit.notInApp} {bdoSplit.notInApp === 1 ? "person isn't" : "people aren't"} in the app, so they
-                won&apos;t be in the BDO file. People without a BDO account number are left out of it too.
+                won&apos;t be in the BDO file. People without a BDO account number are left out of it too and are counted in the debit memo as paid another way.
               </BodySmall>
             )}
 

@@ -67,6 +67,22 @@ describe("dashboard top-nav groups", () => {
     expect(groups.some((group) => group.label === "Projects")).toBe(true);
   });
 
+  it("shows an operations manager with salary access only the payroll pages under People", () => {
+    const groups = filterDashboardNavGroups(DASHBOARD_NAV_GROUPS, {
+      ...allowAll,
+      role: "operations_manager",
+      isManagement: false,
+      isOperationsManager: true,
+      isAdmin: false,
+      canAccessSalaryInfo: true,
+    });
+    expect(groups.find((group) => group.label === "People")?.items.map((item) => item.name)).toEqual([
+      "Payroll",
+      "Payout runs",
+      "Debit memos",
+    ]);
+  });
+
   it("hides Storage Monitor unless the user is admin", () => {
     const officer = filterDashboardNavGroups(DASHBOARD_NAV_GROUPS, {
       ...allowAll,

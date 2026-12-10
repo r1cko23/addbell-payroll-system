@@ -45,7 +45,7 @@ export function CutoffGuide({
   const warnCount = checklist.filter((check) => check.status === "warn").length;
   const passCount = checklist.filter((check) => check.status === "pass").length;
   const allClear = passCount === checklist.length && warnCount === 0;
-  const postedFlow = primaryAction.id === "downloads";
+  const postedFlow = primaryAction.id === "debit_memo" || primaryAction.id === "cancelled";
 
   return (
     <div
@@ -72,7 +72,7 @@ export function CutoffGuide({
                 postedFlow ? "text-muted-foreground" : "text-primary"
               )}
             >
-              {postedFlow ? "Finalized" : "Next step"}
+              {primaryAction.id === "debit_memo" ? "Posted" : postedFlow ? "Cancelled" : "Next step"}
             </Caption>
             <BodySmall className="text-balance text-base font-semibold leading-snug text-foreground">
               {primaryAction.label}
@@ -81,15 +81,17 @@ export function CutoffGuide({
               {primaryAction.description}
             </Caption>
           </VStack>
-          <Button
-            type="button"
-            variant={postedFlow ? "outline" : "default"}
-            className="min-h-11 w-full shrink-0 sm:min-h-10 sm:w-auto"
-            disabled={!!busy}
-            onClick={onPrimaryAction}
-          >
-            {busy ? "Working…" : primaryAction.label}
-          </Button>
+          {!primaryAction.disabled && (
+            <Button
+              type="button"
+              variant={postedFlow ? "outline" : "default"}
+              className="min-h-11 w-full shrink-0 sm:min-h-10 sm:w-auto"
+              disabled={!!busy}
+              onClick={onPrimaryAction}
+            >
+              {busy ? "Working…" : primaryAction.label}
+            </Button>
+          )}
         </HStack>
       </div>
 

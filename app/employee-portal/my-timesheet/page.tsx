@@ -21,6 +21,13 @@ import { HStack, VStack } from "@/components/ui/stack";
 import { Icon, IconSizes } from "@/components/ui/phosphor-icon";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { formatPHTime, formatTime12h } from "@/utils/format";
+
+/** Punch timestamps arrive as UTC ISO strings; show them in Manila time with the date. */
+function punchLabel(value?: string | null): string {
+  if (!value) return "—";
+  return value.includes("T") ? formatPHTime(value, "MMM d, h:mm a") : formatTime12h(value);
+}
 import {
   EpMobileBlock,
   EpDesktopBlock,
@@ -138,9 +145,6 @@ export default function EmployeeMyTimesheetPage() {
             <HStack justify="between" align="start" className="flex-wrap gap-3 mb-4">
               <VStack gap="1" align="start">
                 <BodySmall className="font-semibold text-foreground">{periodLabel}</BodySmall>
-                <Caption className="text-muted-foreground">
-                  {periodStartStr} → {periodEndStr}
-                </Caption>
               </VStack>
               {!loading && data && (
                 <Badge variant="outline" className={statusBadge[statusKey] || statusBadge.preview}>
@@ -222,11 +226,11 @@ export default function EmployeeMyTimesheetPage() {
                           <div className="mt-2 grid grid-cols-2 gap-x-3 text-xs text-muted-foreground">
                             <span>
                               <strong className="text-foreground">In:</strong>{" "}
-                              {day.clockInTime || "—"}
+                              {punchLabel(day.clockInTime)}
                             </span>
                             <span>
                               <strong className="text-foreground">Out:</strong>{" "}
-                              {day.clockOutTime || "—"}
+                              {punchLabel(day.clockOutTime)}
                             </span>
                           </div>
                         )}

@@ -253,11 +253,11 @@ export function buildPayrollRunTemplateTable(params: {
     { key: "ot_nwh_hr", wch: 16 },
     { key: "ot_reg_hol_hr", wch: 12 },
     { key: "night_diff_hr", wch: 12 },
-    { key: "spacer1", wch: 4 },
     { key: "ot_reg_amt", wch: 14 },
     { key: "ot_rest_amt", wch: 14 },
     { key: "ot_nwh_amt", wch: 16 },
     { key: "ot_reg_hol_amt", wch: 14 },
+    { key: "spacer1", wch: 4 },
     { key: "night_diff_amt", wch: 14 },
     { key: "late_hr", wch: 8 },
     { key: "undertime_hr", wch: 10 },
@@ -457,3 +457,32 @@ export function buildPayrollRunTemplateTable(params: {
   };
 }
 
+
+/** How a template cell reads once exported: numbers with 2 decimals and thousands separators. */
+export function formatTemplateCell(v: unknown): string {
+  if (v == null || v === "") return "";
+  if (typeof v === "number") {
+    return v.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  return String(v).trim();
+}
+
+/**
+ * Column widths (Excel characters) sized to the content: every value fits on one line, and
+ * headers wrap to at most about 3 lines without breaking a word.
+ */
+export function fitTemplateColumnWidths(
+  table: Pick<PayrollRunTemplateTable, "columns" | "headerRows" | "dataRows">
+): Array<{ key: string; wch: number }> {
+  const headerTexts = (c: number) =>
+    table.headerRows.slice(2).map((r) => formatTemplateCell(r?.[c])).filter(Boolean);
+  return table.columns.map((col, c) => {
+    const dataLen = Math.max(0, ...table.dataRows.map((r) => formatTemplateCell(r?.[c]).length));
+    const headers = headerTexts(c);
+    const longestWord = Math.max(0, ...headers.flatMap((h) => h.split(/\s+/)).map((w) => w.length));
+    const headerThird = Math.max(0, ...headers.map((h) => Math.ceil(h.length / 3)));
+    const content = Math.max(dataLen, longestWord, headerThird);
+    if (content === 0) return { key: col.key, wch: 3 };
+    return { key: col.key, wch: content + 2 };
+  });
+}

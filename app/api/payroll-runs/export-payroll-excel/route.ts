@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { verifyAdminOrHrAccess } from "@/lib/api-helpers";
 import XLSX from "xlsx-js-style";
 import { BRAND, brandArgb } from "@/lib/brand";
-import { buildPayrollRunTemplateTable } from "@/lib/payroll-export/build-payroll-run-template";
+import { buildPayrollRunTemplateTable, fitTemplateColumnWidths } from "@/lib/payroll-export/build-payroll-run-template";
 import { fetchHolidaysRange } from "@/lib/holidays/fetchHolidays";
 export { dynamic } from "@/lib/api-route-segment";
 
@@ -132,13 +132,13 @@ export async function POST(req: NextRequest) {
     const lastColIndex = columns.length - 1;
 
     const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws["!cols"] = columns.map((c) => ({ wch: c.wch }));
+    ws["!cols"] = fitTemplateColumnWidths(table).map((c) => ({ wch: c.wch }));
     // Prevent the header from looking "compressed" in Excel.
     ws["!rows"] = [
       { hpt: 20 }, // company name
       { hpt: 18 }, // subtitle
       { hpt: 26 }, // header row 1
-      { hpt: 30 }, // header row 2 (has long holiday labels)
+      { hpt: 44 }, // header row 2 (long holiday labels wrap to 3 lines)
     ];
 
     // Merges similar to the template (best-effort).

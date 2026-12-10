@@ -91,6 +91,29 @@ describe("computeDayAttendanceMetrics Saturday OT", () => {
   });
 });
 
+describe("computeDayAttendanceMetrics weekday OT", () => {
+  const tuesdayOvernight = [
+    {
+      clock_in_time: "2026-12-08T07:22:15+08:00", // Tue Dec 8 7:22 AM
+      clock_out_time: "2026-12-09T02:57:07+08:00", // Wed Dec 9 2:57 AM
+    },
+  ];
+
+  test("weekday shows approved OT filing on top of BH", () => {
+    const metrics = computeDayAttendanceMetrics("2026-12-08", tuesdayOvernight, {
+      approvedOtHours: 7,
+    });
+    expect(metrics.bh).toBe(9);
+    expect(metrics.ot).toBe(7);
+  });
+
+  test("weekday punches past schedule are not OT without an approved filing", () => {
+    const metrics = computeDayAttendanceMetrics("2026-12-08", tuesdayOvernight);
+    expect(metrics.bh).toBe(9);
+    expect(metrics.ot).toBe(0);
+  });
+});
+
 describe("calculateLateHours", () => {
   test("8:35 AM arrival is 2 hours late from 7 AM start", () => {
     expect(calculateLateHours(7 * 60, 8 * 60 + 35)).toBe(2);

@@ -1788,7 +1788,7 @@ export default function TimeEntriesPage() {
                                 <HStack gap="4" align="center" className="text-xs sm:text-sm text-muted-foreground shrink-0 flex-wrap justify-end">
                                   <span>{dayTypeLabel}</span>
                                   <span title="Basic hours">BH {group.metrics.bh.toFixed(2)}</span>
-                                  <span title="Overtime (Saturday requires approved OT filing)">OT {group.metrics.ot.toFixed(2)}</span>
+                                  <span title="Overtime (approved OT filings only)">OT {group.metrics.ot.toFixed(2)}</span>
                                   <span title="Late (hours)">Late {group.metrics.lt > 0 ? group.metrics.lt : "—"}</span>
                                   <span title="Undertime (hours)">UT {group.metrics.ut > 0 ? group.metrics.ut : "—"}</span>
                                   <span className="font-medium text-foreground">{group.totalHours.toFixed(2)}h</span>

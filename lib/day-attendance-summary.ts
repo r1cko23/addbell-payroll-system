@@ -51,7 +51,7 @@ function scheduledStartMinutes(dateStr: string): number | null {
 export type ComputeDayAttendanceOptions = {
   /** Approved half-day leave: UT vs morning window (5h); BH credits actual worked time. */
   isHalfDayLeave?: boolean;
-  /** Approved OT hours for this calendar day (required for Saturday OT credit). */
+  /** Approved OT hours for this calendar day (the only source of OT credit). */
   approvedOtHours?: number;
 };
 
@@ -78,19 +78,11 @@ export function computeDayAttendanceMetrics(
 
   worked = creditWorkHoursHalfHour(Math.round(worked * 100) / 100);
 
-  let bh = 0;
-  let ot = 0;
-
   const dow = manilaDayOfWeek(dateStr);
 
-  if (isSaturday) {
-    // Saturday bundy punches do not auto-count as OT; only approved OT filings pay OT.
-    bh = 0;
-    ot = creditOvertimeHours(options?.approvedOtHours ?? 0);
-  } else {
-    bh = worked;
-    ot = 0;
-  }
+  // Punches never auto-count as OT; only approved OT filings pay OT, any day (as payroll does).
+  const bh = isSaturday ? 0 : worked;
+  const ot = creditOvertimeHours(options?.approvedOtHours ?? 0);
 
   let lt = 0;
   const startMin = scheduledStartMinutes(dateStr);

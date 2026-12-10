@@ -346,7 +346,7 @@ export default function FailureToLogPage() {
                     className="text-primary"
                   />
                   <BodySmall className="font-medium text-muted-foreground">
-                    Total Requests
+                    Total requests
                   </BodySmall>
                 </HStack>
                 <StatValue>{requests.length}</StatValue>
@@ -361,7 +361,7 @@ export default function FailureToLogPage() {
           title={
             <HStack gap="2" align="center">
               <Icon name="WarningCircle" size={IconSizes.md} />
-              File Failure To Log Request
+              File failure to log request
             </HStack>
           }
           description="File missed clock in and out for a shift. If you forgot to time out, the system auto-closes your session 23 hours after time in."
@@ -373,7 +373,7 @@ export default function FailureToLogPage() {
                 <div className={epFormGrid}>
                   <div className={epFormField}>
                     <Label htmlFor="missed-date" required>
-                      Time In Date
+                      Time in date
                     </Label>
                     <Input
                       id="missed-date"
@@ -387,7 +387,7 @@ export default function FailureToLogPage() {
 
                   <div className={epFormField}>
                     <Label htmlFor="time-in" required>
-                      Time In
+                      Time in
                     </Label>
                     <Input
                       id="time-in"
@@ -402,7 +402,7 @@ export default function FailureToLogPage() {
                 <div className={epFormGrid}>
                   <div className={epFormField}>
                     <Label htmlFor="time-out-date" required>
-                      Time Out Date
+                      Time out date
                     </Label>
                     <Input
                       id="time-out-date"
@@ -417,7 +417,7 @@ export default function FailureToLogPage() {
 
                   <div className={epFormField}>
                     <Label htmlFor="time-out" required>
-                      Time Out
+                      Time out
                     </Label>
                     <Input
                       id="time-out"
@@ -468,7 +468,7 @@ export default function FailureToLogPage() {
                 ) : (
                   <>
                     <Icon name="ArrowRight" size={IconSizes.sm} />
-                    Submit Request
+                    Submit request
                   </>
                 )}
               </Button>
@@ -477,7 +477,7 @@ export default function FailureToLogPage() {
         </CardSection>
 
         {/* Requests List */}
-        <CardSection title="My Failure To Log Requests">
+        <CardSection title="My failure to log requests">
           {visibleRequests.length === 0 ? (
             <div className="text-center py-12">
               <VStack gap="4" align="center">
@@ -489,7 +489,7 @@ export default function FailureToLogPage() {
                   />
                 </div>
                 <VStack gap="2" align="center">
-                  <H3>No Requests Yet</H3>
+                  <H3>No requests yet</H3>
                 </VStack>
               </VStack>
             </div>
@@ -599,7 +599,7 @@ export default function FailureToLogPage() {
                     <RequestHistoryReasonRow reason={request.reason} />
                     {request.status === "rejected" && request.rejection_reason && (
                       <div className="mb-2 rounded-md border border-destructive/30 bg-destructive/10 p-2 text-sm">
-                        <strong className="text-destructive">Rejection Reason:</strong>
+                        <strong className="text-destructive">Rejection reason:</strong>
                         <div className="mt-1 text-destructive">
                           {request.rejection_reason}
                         </div>

@@ -38,7 +38,7 @@ const getNavGroups = (_isAccountSupervisor: boolean): NavGroup[] => [
     defaultOpen: true,
     items: [
       { name: "Home", href: "/employee-portal", icon: House },
-      { name: "Bundy Clock", href: "/employee-portal/bundy", icon: Clock },
+      { name: "Bundy clock", href: "/employee-portal/bundy", icon: Clock },
     ],
   },
   {
@@ -47,18 +47,18 @@ const getNavGroups = (_isAccountSupervisor: boolean): NavGroup[] => [
     defaultOpen: true,
     items: [
       {
-        name: "Leave Request",
+        name: "Leave request",
         href: "/employee-portal/leave-request",
         icon: CalendarBlank,
       },
-      { name: "OT Filing", href: "/employee-portal/overtime", icon: Timer },
+      { name: "OT filing", href: "/employee-portal/overtime", icon: Timer },
       {
-        name: "Failure To Log",
+        name: "Failure to log",
         href: "/employee-portal/failure-to-log",
         icon: WarningCircle,
       },
       {
-        name: "Fund Request",
+        name: "Fund requests",
         href: "/employee-portal/fund-request",
         icon: Receipt,
       },
@@ -70,11 +70,11 @@ const getNavGroups = (_isAccountSupervisor: boolean): NavGroup[] => [
     defaultOpen: true,
     items: [
       {
-        name: "Project Assignments",
+        name: "Project assignments",
         href: "/employee-portal/project-time",
         icon: Clock,
       },
-      { name: "My Information", href: "/employee-portal/info", icon: User },
+      { name: "My information", href: "/employee-portal/info", icon: User },
       {
         name: "Payslips",
         href: "/employee-portal/payslips",
@@ -249,7 +249,7 @@ export function EmployeePortalSidebar({
 
       <div className="app-sidebar-body flex min-h-0 flex-1 flex-col">
         <p className="app-sidebar-divider-b border-b px-3 py-1.5 text-center text-[11px] font-medium text-sidebar-muted">
-          Employee Portal
+          Employee portal
         </p>
 
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">

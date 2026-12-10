@@ -139,17 +139,17 @@ const LEAVE_SUBTYPE_OPTIONS: {
   },
   {
     value: "vacation_leave",
-    label: "Vacation Leave",
+    label: "Vacation leave",
     notice: "File at least 3 days ahead.",
   },
   {
     value: "emergency_leave",
-    label: "Emergency Leave",
+    label: "Emergency leave",
     notice: `File on leave day, ${BUSINESS_START_LABEL}–${BUSINESS_WINDOW_END_LABEL}.`,
   },
   {
     value: "sick_leave",
-    label: "Sick Leave",
+    label: "Sick leave",
     notice: `File on leave day, ${BUSINESS_START_LABEL}–${BUSINESS_WINDOW_END_LABEL}.`,
   },
   {
@@ -159,7 +159,7 @@ const LEAVE_SUBTYPE_OPTIONS: {
   },
   {
     value: "half_day_leave",
-    label: "Half-Day Leave",
+    label: "Half-day leave",
     notice: "Pick one date and mark half-day (0.5 day).",
   },
 ];
@@ -344,7 +344,7 @@ export default function LeaveRequestPage() {
     if (silCredits !== null && silCredits <= 0 && leaveType === "SIL") {
       setLeaveType("LWOP");
       toast.info(
-        "SIL credits are zero. Switched to LWOP (Leave Without Pay)."
+        "SIL credits are zero. Switched to LWOP (leave without pay)."
       );
     }
   }, [silCredits, leaveType]);
@@ -449,13 +449,13 @@ export default function LeaveRequestPage() {
       const businessStartHour = getBusinessStartHour(today);
       if (!isSameDayFiling) {
         toast.error(
-          "Emergency and Sick Leave must be filed on the leave day during the business start window."
+          "Emergency and sick leave must be filed on the leave day during the business start window."
         );
         return;
       }
       if (businessStartHour === null) {
         toast.error(
-          "Emergency and Sick Leave cannot be filed outside regular business days."
+          "Emergency and sick leave cannot be filed outside regular business days."
         );
         return;
       }
@@ -464,7 +464,7 @@ export default function LeaveRequestPage() {
         const windowStartLabel = formatHourLabel24(businessStartHour);
         const windowEndLabel = formatHourLabel24(businessWindowEnd);
         toast.error(
-          `Emergency and Sick Leave filing window is ${windowStartLabel} to ${windowEndLabel}.`
+          `Emergency and sick leave filing window is ${windowStartLabel} to ${windowEndLabel}.`
         );
         return;
       }
@@ -472,7 +472,7 @@ export default function LeaveRequestPage() {
 
     if (leaveSubtype === "half_day_leave") {
       if (selectedDates.length !== 1) {
-        toast.error("Half-Day Leave requires exactly one selected date.");
+        toast.error("Half-day leave requires exactly one selected date.");
         return;
       }
       if (halfDayDates.size === 0) {
@@ -495,7 +495,7 @@ export default function LeaveRequestPage() {
       }
       if (silCredits <= 0) {
         toast.error(
-          "You have no SIL credits available. Please select LWOP (Leave Without Pay) instead."
+          "You have no SIL credits available. Please select LWOP (leave without pay) instead."
         );
         return;
       }
@@ -721,7 +721,7 @@ export default function LeaveRequestPage() {
                     className="text-success"
                   />
                   <BodySmall className="font-medium text-muted-foreground">
-                    Allotted SIL Credits
+                    Allotted SIL credits
                   </BodySmall>
                 </HStack>
                 <StatValue>{silAnnualAllotment}</StatValue>
@@ -741,7 +741,7 @@ export default function LeaveRequestPage() {
                     className="text-indigo-600"
                   />
                   <BodySmall className="font-medium text-muted-foreground">
-                    Available SIL Credits
+                    Available SIL credits
                   </BodySmall>
                 </HStack>
                 <StatValue>{formatSilCreditsAvailable(silCredits)}</StatValue>
@@ -756,7 +756,7 @@ export default function LeaveRequestPage() {
             <CardTitle>
               <HStack gap="2" align="center">
                 <Icon name="CalendarBlank" size={IconSizes.md} />
-                File Leave Request
+                File leave request
               </HStack>
             </CardTitle>
           </CardHeader>
@@ -764,7 +764,7 @@ export default function LeaveRequestPage() {
             <form onSubmit={handleSubmit} className="w-full min-w-0">
               <div className={epFormStack}>
                 <div className={epFormField}>
-                  <Label required>Leave Type</Label>
+                  <Label required>Leave type</Label>
                   <div className="w-full flex flex-wrap gap-4">
                     <label
                       className={`flex items-center space-x-2 ${
@@ -783,7 +783,7 @@ export default function LeaveRequestPage() {
                         disabled={silCredits !== null && silCredits <= 0}
                         className="h-4 w-4"
                       />
-                      <span>SIL (Service Incentive Leave)</span>
+                      <span>SIL (service incentive leave)</span>
                     </label>
                     <label className="flex items-center space-x-2">
                       <input
@@ -795,18 +795,18 @@ export default function LeaveRequestPage() {
                         }
                         className="h-4 w-4"
                       />
-                      <span>LWOP (Leave Without Pay)</span>
+                      <span>LWOP (leave without pay)</span>
                     </label>
                   </div>
                   <div className="text-xs text-muted-foreground space-y-1">
                     {leaveType === "SIL" && (
                       <>
                         <p>
-                          Allotted SIL Credits:{" "}
+                          Allotted SIL credits:{" "}
                           <strong>{silAnnualAllotment}</strong>
                         </p>
                         <p>
-                          Available SIL Credits:{" "}
+                          Available SIL credits:{" "}
                           <strong>
                             {silCredits !== null
                               ? formatSilCreditsAvailable(silCredits)
@@ -826,7 +826,7 @@ export default function LeaveRequestPage() {
 
                 <div className={epFormField}>
                   <Label htmlFor="leave_subtype" required>
-                    Leave Sub-Type
+                    Leave sub-type
                   </Label>
                   <select
                     id="leave_subtype"
@@ -851,7 +851,7 @@ export default function LeaveRequestPage() {
                 </div>
 
                 <div className={epFormField}>
-                  <Label required>Select Dates</Label>
+                  <Label required>Select dates</Label>
                   <MultiDatePicker
                     selectedDates={selectedDates}
                     onChange={setSelectedDates}
@@ -866,7 +866,7 @@ export default function LeaveRequestPage() {
                   {(leaveType === "SIL" || leaveType === "LWOP") && selectedDates.length > 0 && (
                     <div className="mt-3 rounded-md border border-primary/20 bg-primary/5 p-3">
                       <Label className="mb-2 block text-sm font-medium text-primary">
-                        Half-Day Leave Options
+                        Half-day leave options
                       </Label>
                       <p className="mb-3 text-xs text-primary/80">
                         Half-day = 0.5 day per date.
@@ -914,7 +914,7 @@ export default function LeaveRequestPage() {
                 {calculatedDays > 0 && (
                   <div className="rounded-md border border-primary/20 bg-primary/5 p-3">
                     <div className="text-sm font-semibold text-primary">
-                      Calculated Days:{" "}
+                      Calculated days:{" "}
                       <span className="text-lg">{calculatedDays.toFixed(2)}</span>
                       {selectedDates.length > 0 && (
                         <span className="ml-2 text-xs font-normal text-primary/80">
@@ -926,7 +926,7 @@ export default function LeaveRequestPage() {
                     </div>
                     {leaveType === "SIL" && (
                       <div className="mt-1 text-xs text-primary/80">
-                        SIL Credits Required: {calculatedDays.toFixed(2)} credits
+                        SIL credits required: {calculatedDays.toFixed(2)} credits
                       </div>
                     )}
                   </div>
@@ -1021,7 +1021,7 @@ export default function LeaveRequestPage() {
                   ) : (
                     <>
                       <Icon name="ArrowRight" size={IconSizes.sm} />
-                      Submit Request
+                      Submit request
                     </>
                   )}
                 </Button>
@@ -1033,7 +1033,7 @@ export default function LeaveRequestPage() {
         {/* Requests List */}
         <Card className={epFormCard}>
           <CardHeader className="px-3 pb-3 pt-4 sm:px-6 sm:pb-4">
-            <CardTitle className="text-base sm:text-lg">My Leave Requests</CardTitle>
+            <CardTitle className="text-base sm:text-lg">My leave requests</CardTitle>
           </CardHeader>
           <CardContent className={epRequestHistorySectionContent}>
             {requestsFetchError ? (
@@ -1162,7 +1162,7 @@ export default function LeaveRequestPage() {
                                 request.project_manager_approved_at) && (
                                 <div className={epRequestApprovalBoxEmerald}>
                                   <div className="font-semibold">
-                                    Approved by Operations Manager
+                                    Approved by operations manager
                                   </div>
                                   {request.manager_approval_name && (
                                     <div>{request.manager_approval_name}</div>
@@ -1231,7 +1231,7 @@ export default function LeaveRequestPage() {
                         )}
                       {request.status === "rejected" && request.rejection_reason && (
                         <div className="mb-2 rounded-md border border-destructive/30 bg-destructive/10 p-2 text-sm">
-                          <strong className="text-destructive">Rejection Reason:</strong>
+                          <strong className="text-destructive">Rejection reason:</strong>
                           <div className="mt-1 text-destructive">
                             {request.rejection_reason}
                           </div>

@@ -180,7 +180,7 @@ export default function EmployeeMyTimesheetPage() {
                     </p>
                   </div>
                   <div className="rounded-lg border bg-muted/40 p-2">
-                    <Caption>Night Diff</Caption>
+                    <Caption>Night diff</Caption>
                     <p className="text-sm font-semibold tabular-nums">
                       {data.total_night_diff_hours.toFixed(2)}h
                     </p>
@@ -284,7 +284,7 @@ export default function EmployeeMyTimesheetPage() {
                     href="/employee-portal/failure-to-log"
                     className="text-primary font-medium underline-offset-4 hover:underline"
                   >
-                    Failure To Log
+                    Failure to log
                   </Link>{" "}
                   request so HR can correct your cutoff.
                 </BodySmall>

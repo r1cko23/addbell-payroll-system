@@ -101,7 +101,7 @@ export default function EmployeePortalProjectClockPage() {
     return (
       <div className={cn("mx-auto w-full max-w-2xl", epPageWrapper)}>
         <Link href="/employee-portal/project-time">
-          <Button variant="ghost" className={epTouchButton}><ArrowLeft className="h-4 w-4 mr-2" />Back to Project Assignments</Button>
+          <Button variant="ghost" className={epTouchButton}><ArrowLeft className="h-4 w-4 mr-2" />Back to project assignments</Button>
         </Link>
         <Card><CardContent className="p-8 text-center text-muted-foreground">Employee not found. Please log in again.</CardContent></Card>
       </div>
@@ -121,7 +121,7 @@ export default function EmployeePortalProjectClockPage() {
     return (
       <div className={cn("mx-auto w-full max-w-2xl", epPageWrapper)}>
         <Link href="/employee-portal/project-time">
-          <Button variant="ghost" className={epTouchButton}><ArrowLeft className="h-4 w-4 mr-2" />Back to Project Assignments</Button>
+          <Button variant="ghost" className={epTouchButton}><ArrowLeft className="h-4 w-4 mr-2" />Back to project assignments</Button>
         </Link>
         <Card><CardContent className="p-8 text-center text-muted-foreground">Project not found.</CardContent></Card>
       </div>
@@ -137,7 +137,7 @@ export default function EmployeePortalProjectClockPage() {
         <Link href="/employee-portal/project-time">
           <Button variant="ghost" className={epTouchButton}>
             <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Project Assignments
+            Back to project assignments
           </Button>
         </Link>
         <div className="section-label mt-2 mb-2">
@@ -149,7 +149,7 @@ export default function EmployeePortalProjectClockPage() {
 
       <Card className="border-border/80 bg-card/95">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Clock className="h-5 w-5" />Time Tracking</CardTitle>
+          <CardTitle className="flex items-center gap-2"><Clock className="h-5 w-5" />Time tracking</CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="space-y-4">
@@ -176,7 +176,7 @@ export default function EmployeePortalProjectClockPage() {
                   className="w-full md:w-auto justify-center text-sm md:text-base px-3 md:px-4 py-3 md:py-4 min-h-[48px] md:min-h-[56px]"
                 >
                   <Clock className="h-5 w-5 mr-2" />
-                  Open Location Time Clock
+                  Open location time clock
                 </Button>
               </Link>
             </div>

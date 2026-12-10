@@ -67,9 +67,6 @@ export function generateTimesheetFromClockEntries(
   total_overtime_hours: number;
   total_night_diff_hours: number;
 } {
-  const enforceApprovedOtNdOnly =
-    approvedOTByDate !== undefined || approvedNDByDate !== undefined;
-
   // Group entries by date
   const entriesByDate = new Map<string, TimeClockEntry[]>();
 
@@ -179,26 +176,12 @@ export function generateTimesheetFromClockEntries(
         // so Time Attendance and Payslip keep unpaid lunch excluded and cap to policy windows.
         // unless it is explicitly recorded as OT.
         const entryRegularHours = calculateBusinessRegularHours(entry);
-        const entryOTHours = enforceApprovedOtNdOnly
-          ? 0
-          : entry.overtime_hours || 0;
-        const entryNDHours = enforceApprovedOtNdOnly
-          ? 0
-          : entry.total_night_diff_hours || 0;
+        // OT and night diff come only from approved OT requests (the maps below), never from
+        // raw punches: an unapproved late time-out or auto-closed session earns neither.
         if (isSaturday) {
           // Saturday bundy punches do not auto-count as OT (approved OT requests below).
         } else {
           regularHours += entryRegularHours;
-          // Only count overtime if employee is eligible for OT
-          // Note: OT hours from clock entries are already set from approved OT requests in payslip
-          // But we still add them here for consistency
-          if (eligibleForOT) {
-            overtimeHours += entryOTHours;
-          }
-        }
-        // Night differential when caller passes eligibleForNightDiff (payslip: all employees)
-        if (eligibleForNightDiff) {
-          nightDiffHours += entryNDHours;
         }
       }
     });

@@ -317,7 +317,7 @@ export default function EmployeePayslipsPage() {
                     />
                   </div>
                   <VStack gap="2" align="center">
-                    <H3 className="text-xl font-semibold">No Payslips Found</H3>
+                    <H3 className="text-xl font-semibold">No payslips found</H3>
                     <BodySmall className="text-muted-foreground max-w-md">
                       Payslips will appear here once available.
                     </BodySmall>
@@ -378,7 +378,7 @@ export default function EmployeePayslipsPage() {
                         <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-2">
                           <VStack gap="1" align="start" className="min-w-0">
                             <BodySmall className="text-[10px] leading-tight text-muted-foreground sm:text-xs">
-                              Gross Pay
+                              Gross pay
                             </BodySmall>
                             <BodySmall className="truncate text-[11px] font-semibold tabular-nums text-muted-foreground sm:text-sm">
                               {formatCurrency(payslip.gross_pay)}
@@ -394,7 +394,7 @@ export default function EmployeePayslipsPage() {
                           </VStack>
                           <VStack gap="1" align="start" className="min-w-0">
                             <BodySmall className="text-[10px] leading-tight text-muted-foreground sm:text-xs">
-                              Net Pay
+                              Net pay
                             </BodySmall>
                             <BodySmall className="truncate text-[11px] font-semibold tabular-nums text-foreground sm:text-sm">
                               {formatCurrency(payslip.net_pay)}
@@ -439,7 +439,7 @@ export default function EmployeePayslipsPage() {
                           )}
                         >
                           <Icon name="FileText" size={IconSizes.sm} />
-                          View & Download
+                          View & download
                         </Button>
                       </div>
                     </div>

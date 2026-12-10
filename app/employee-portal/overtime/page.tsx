@@ -504,7 +504,7 @@ export default function OvertimePage() {
           <CardTitle>
             <HStack gap="2" align="center">
               <Icon name="ClockClockwise" size={IconSizes.md} />
-              File OT Request
+              File OT request
             </HStack>
           </CardTitle>
           <BodySmall className="text-muted-foreground">
@@ -560,7 +560,7 @@ export default function OvertimePage() {
               <div className={epFormGrid}>
                 <div className={epFormField}>
                   <Label htmlFor="start-time" required>
-                    Start Time
+                    Start time
                   </Label>
                   <Input
                     id="start-time"
@@ -577,7 +577,7 @@ export default function OvertimePage() {
                 </div>
                 <div className={epFormField}>
                   <Label htmlFor="end-time" required>
-                    End Time
+                    End time
                   </Label>
                   <Input
                     id="end-time"
@@ -594,7 +594,7 @@ export default function OvertimePage() {
               <div className={epFormGrid}>
                 <div className={epFormField}>
                   <Label htmlFor="end-date">
-                    End Date {autoSpansMidnight ? "(auto-calculated)" : ""}
+                    End date {autoSpansMidnight ? "(auto-calculated)" : ""}
                   </Label>
                   <Input
                     id="end-date"
@@ -612,7 +612,7 @@ export default function OvertimePage() {
                   </p>
                 </div>
                 <div className={epFormField}>
-                  <Label htmlFor="total-hours">Total Hours (auto)</Label>
+                  <Label htmlFor="total-hours">Total hours (auto)</Label>
                   <Input
                     id="total-hours"
                     value={
@@ -698,7 +698,7 @@ export default function OvertimePage() {
               {hoursFromTimeRange > 0 ? (
                 <div className="rounded-md border border-info/30 bg-info/10 p-3">
                   <p className="text-sm font-semibold text-info">
-                    Calculated Hours:{" "}
+                    Calculated hours:{" "}
                     <span className="text-lg">{hoursFromTimeRange.toFixed(2)}</span>
                   </p>
                 </div>
@@ -795,7 +795,7 @@ export default function OvertimePage() {
                 ) : (
                   <>
                     <Icon name="ArrowRight" size={IconSizes.sm} />
-                    Submit Request
+                    Submit request
                   </>
                 )}
               </Button>
@@ -862,7 +862,7 @@ export default function OvertimePage() {
                   />
                 </div>
                 <VStack gap="2" align="center">
-                  <H3 className="text-lg font-semibold">No OT Requests</H3>
+                  <H3 className="text-lg font-semibold">No OT requests</H3>
                   <BodySmall className="text-muted-foreground max-w-md">
                     No filings for {cutoffNavLabel || "this cutoff"}.
                   </BodySmall>
@@ -955,7 +955,7 @@ export default function OvertimePage() {
                             title={`Clock reference · ${creditOvertimeHours(req.total_hours)}h OT`}
                           >
                             <RequestHistoryClockReferenceLine
-                              label="Time In"
+                              label="Time in"
                               time={format(
                                 new Date(req.bundy_session.clock_in_time),
                                 "MMM d, h:mm a"
@@ -968,7 +968,7 @@ export default function OvertimePage() {
                               }
                             />
                             <RequestHistoryClockReferenceLine
-                              label="Time Out"
+                              label="Time out"
                               time={format(
                                 new Date(req.bundy_session.clock_out_time),
                                 "MMM d, h:mm a"

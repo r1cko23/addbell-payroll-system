@@ -10,8 +10,6 @@ Owner: **Claude** = code or SQL a session can do (production SQL still needs the
 
 ## Next
 
-- Portal copy: card titles still in Title Case ("File Failure To Log Request", "File OT Request", "Total Requests"); employee portal copy should be sentence case. (Claude)
-- Check with HR: an auto-closed bundy session (e.g. Carizza, Dec 9 6:21 AM → auto-close Dec 10 5:21 AM) is credited 10 regular hours plus 7.36 night-diff hours. Confirm night diff should count on auto-closed shifts. (You)
 25. **Check names the 13th month run can't find** (You). Uploading HR's 13th month sheet (now on Payout runs → 13th month) matched 69 of 88 rows to the app. Not found (no SIL cash) include active staff spelled differently in the sheet: Mendez Juan Paolo (app: John Paulo), Rosela Reynald (app: Reynold), Kevin Pablo (app: Keven). Fix the spelling in either place, or they're left out of the BDO file and paid by hand.
 
 ## Decisions for HR / payroll (You)
@@ -26,6 +24,7 @@ Owner: **Claude** = code or SQL a session can do (production SQL still needs the
 
 ## Done
 
+- 2026-12-11 Night diff and OT count only from approved OT requests. The timesheet generator used to fall back to raw punch ND/OT whenever a caller passed no approved-OT map (portal live preview, and payroll/auto-generate for employees with no approved OT), so an unapproved late time-out or auto-closed session earned night diff. Employee portal copy moved to sentence case.
 - 2026-12-11 Payroll summary exports no longer need cells widened. The template's column widths were shifted by one from the OT pay columns on (Reg OT pay sat in a 4-character spacer, so Excel showed ###); widths are now fitted to content (`fitTemplateColumnWidths`). The PDF uses jspdf-autotable: values on one line, wrapped headers, empty columns dropped, a totals row, shrinks to fit one A3 page when close and otherwise repeats ID/No./Name on the next page; Late hrs (column 19) is no longer skipped. Portal My timesheet shows punches in Manila time instead of raw UTC timestamps.
 - 2026-12-11 Employee portal side menu read `employees` straight from the browser, which RLS blocks for portal sessions (no Supabase JWT), so every portal page logged "permission denied for function get_my_role". It now uses `/api/employee-portal/employee-profile`. `/api/cache/epoch` also answers portal sessions, so portal pages see cache bumps instead of a 401.
 - 2026-12-11 Bundy calendar colors match the legend: special holidays amber, leave blue (was the same green as present). Restored the hover shade on the green clock and location-confirm buttons that the token swap flattened.

@@ -253,7 +253,7 @@ export function LocationConfirmationModal({
                     />
                     <div className="flex flex-col">
                       <span className="text-sm font-medium text-success">
-                        Location Verified
+                        Location verified
                       </span>
                       {locationStatus.nearestLocation && (
                         <span className="text-xs text-muted-foreground">
@@ -269,7 +269,7 @@ export function LocationConfirmationModal({
                     <XCircle className="h-5 w-5 text-destructive" />
                     <div className="flex flex-col">
                       <span className="text-sm font-medium text-destructive">
-                        Location Not Allowed
+                        Location not allowed
                       </span>
                       <span className="text-xs text-destructive">
                         {locationStatus.error ||
@@ -323,10 +323,10 @@ export function LocationConfirmationModal({
                   referrerPolicy="no-referrer-when-downgrade"
                   src={mapIframeUrl}
                   className="w-full h-full"
-                  title="Location Map"
+                  title="Location map"
                 />
                 <div className="absolute top-2 right-2 bg-white px-2 py-1 rounded shadow-sm text-xs z-10">
-                  <div className="font-medium">Your Location</div>
+                  <div className="font-medium">Your location</div>
                   <div className="text-muted-foreground">
                     {location.lat.toFixed(6)}, {location.lng.toFixed(6)}
                   </div>
@@ -417,7 +417,7 @@ export function LocationConfirmationModal({
                 Processing...
               </>
             ) : (
-              `Confirm Time ${type === "in" ? "In" : "Out"}`
+              `Confirm time ${type === "in" ? "in" : "out"}`
             )}
           </Button>
         </DialogFooter>

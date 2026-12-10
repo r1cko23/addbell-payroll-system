@@ -1799,7 +1799,7 @@ export default function BundyClockPage() {
             await checkClockStatus();
             toast.message(
               clockJson.error ||
-                "Your previous session was auto-closed. Tap Time In again."
+                "Your previous session was auto-closed. Tap Time in again."
             );
           } else {
             toast.error(
@@ -2072,7 +2072,7 @@ export default function BundyClockPage() {
               </Button>
               <VStack gap="0" align="center" className="min-w-0 flex-1 px-2">
                 <Caption className="text-center">
-                  Weekly Cutoff (Wed – Tue)
+                  Weekly cutoff (Wed – Tue)
                 </Caption>
                 <p className="text-center text-sm font-semibold text-foreground sm:text-lg">
                   {formatWeeklyCutoffPeriod(periodStart, periodEnd)}
@@ -2091,13 +2091,13 @@ export default function BundyClockPage() {
             </div>
             <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm text-muted-foreground space-y-1 md:min-w-[220px]">
               <div>
-                Allotted SIL Credits:{" "}
+                Allotted SIL credits:{" "}
                 <span className="font-semibold text-foreground">
                   {silAnnualAllotment}
                 </span>
               </div>
               <div>
-                Available SIL Credits:{" "}
+                Available SIL credits:{" "}
                 <span className="font-semibold text-foreground">
                   {silCredits !== null
                     ? formatSilCreditsAvailable(silCredits)
@@ -2120,7 +2120,7 @@ export default function BundyClockPage() {
                 <Icon name="CaretLeft" size={IconSizes.sm} />
               </Button>
               <VStack gap="0" align="center" className="min-w-0 flex-1 px-2">
-                <Caption className="text-center">Weekly Cutoff (Wed – Tue)</Caption>
+                <Caption className="text-center">Weekly cutoff (Wed – Tue)</Caption>
                 <p className="text-center text-sm font-semibold text-foreground">
                   {formatWeeklyCutoffPeriod(periodStart, periodEnd)}
                 </p>
@@ -2137,13 +2137,13 @@ export default function BundyClockPage() {
             </div>
             <div className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-center text-xs text-muted-foreground space-y-0.5">
               <div>
-                Allotted SIL Credits:{" "}
+                Allotted SIL credits:{" "}
                 <span className="font-semibold text-foreground">
                   {silAnnualAllotment}
                 </span>
               </div>
               <div>
-                Available SIL Credits:{" "}
+                Available SIL credits:{" "}
                 <span className="font-semibold text-foreground">
                   {silCredits !== null
                     ? formatSilCreditsAvailable(silCredits)
@@ -2166,7 +2166,7 @@ export default function BundyClockPage() {
                   dateStyle: "medium",
                   timeStyle: "short",
                 })}
-                . Use Time Out when you finish your shift.
+                . Use Time out when you finish your shift.
               </BodySmall>
             </div>
           ) : null}
@@ -2175,7 +2175,7 @@ export default function BundyClockPage() {
             <div className="rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm text-foreground">
               <BodySmall className="font-semibold mb-1 flex items-center gap-2">
                 <Icon name="WarningCircle" size={IconSizes.sm} />
-                Rest Day Today
+                Rest day today
               </BodySmall>
               <BodySmall>Rest day — clock in/out is disabled.</BodySmall>
             </div>
@@ -2194,7 +2194,7 @@ export default function BundyClockPage() {
                 aria-label={currentEntry ? "Already clocked in" : "Clock in"}
               >
                 <Icon name="Clock" size={IconSizes.md} className="mr-2" />
-                Time In
+                Time in
               </Button>
               <Button
                 onClick={() => handleClock("out")}
@@ -2209,7 +2209,7 @@ export default function BundyClockPage() {
                 aria-label={!currentEntry ? "No active clock in" : "Clock out"}
               >
                 <Icon name="Clock" size={IconSizes.md} className="mr-2" />
-                Time Out
+                Time out
               </Button>
             </div>
           )}
@@ -2273,7 +2273,7 @@ export default function BundyClockPage() {
       </Card>
 
       {/* Today's detailed time in / out list */}
-      <CardSection title="Today’s Time In / Out">
+      <CardSection title="Today’s time in / out">
         {todaySessions.length === 0 ? (
           <BodySmall className="text-muted-foreground">
             No time in or time out recorded yet for today.
@@ -2316,10 +2316,10 @@ export default function BundyClockPage() {
                     #
                   </th>
                   <th className="px-2 py-1.5 text-left text-[10px] font-medium uppercase tracking-wide">
-                    Time In
+                    Time in
                   </th>
                   <th className="px-2 py-1.5 text-left text-[10px] font-medium uppercase tracking-wide">
-                    Time Out
+                    Time out
                   </th>
                   <th className="px-2 py-1.5 text-right text-[10px] font-medium uppercase tracking-wide">
                     Hours
@@ -2351,7 +2351,7 @@ export default function BundyClockPage() {
       </CardSection>
 
       {/* Mobile weekly attendance — simplified day cards */}
-      <CardSection title="Weekly Attendance" className="md:hidden">
+      <CardSection title="Weekly attendance" className="md:hidden">
         {attendanceDays.length === 0 ? (
           <BodySmall className="text-muted-foreground">
             Loading attendance data...
@@ -2395,7 +2395,7 @@ export default function BundyClockPage() {
         )}
       </CardSection>
 
-      <CardSection title="Monthly Calendar" className="md:hidden">
+      <CardSection title="Monthly calendar" className="md:hidden">
         <HolidayCalendar
           date={calendarDate}
           holidays={calendarHolidays}
@@ -2411,7 +2411,7 @@ export default function BundyClockPage() {
         <CardSection
           title={
             <div className="flex items-center justify-between gap-3">
-              <span>Time Attendance</span>
+              <span>Time attendance</span>
               <div className="flex items-center gap-2">
                 <Button
                   variant="secondary"
@@ -2602,7 +2602,7 @@ export default function BundyClockPage() {
                   return (
                     <tr className="border-t-2 border-primary/30 bg-primary/5 font-semibold">
                       <td colSpan={5} className="px-2 py-1.5 text-xs">
-                        Days Work (Wed–Tue): {Math.round(daysWork)}
+                        Days worked (Wed–Tue): {Math.round(daysWork)}
                       </td>
                       <td className="px-2 py-1.5 text-xs text-right">
                         {totalBH.toFixed(1)}
@@ -2787,12 +2787,12 @@ const HolidayCalendar = memo(
                 holiday &&
                 (holiday.type === "regular" ? (
                   <div className="text-[8px] sm:text-[9px] md:text-[10px] px-1 py-0.5 rounded-full bg-purple-600/15 text-purple-700 border border-purple-200 font-semibold w-fit leading-tight">
-                    <span className="hidden sm:inline">Regular Holiday</span>
+                    <span className="hidden sm:inline">Regular holiday</span>
                     <span className="sm:hidden">Reg</span>
                   </div>
                 ) : (
                   <div className="text-[8px] sm:text-[9px] md:text-[10px] px-1 py-0.5 rounded-full bg-warning/40 text-foreground border border-warning/30 font-semibold w-fit leading-tight">
-                    <span className="hidden sm:inline">Special Holiday</span>
+                    <span className="hidden sm:inline">Special holiday</span>
                     <span className="sm:hidden">Spec</span>
                   </div>
                 ));

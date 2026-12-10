@@ -132,7 +132,7 @@ export default function EmployeePortalProjectTimePage() {
                         className={epTouchButton}
                       >
                         <Clock className="h-4 w-4 mr-2" />
-                        Open Time Clock
+                        Open time clock
                       </Button>
                     </Link>
                   </div>

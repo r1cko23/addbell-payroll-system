@@ -27,7 +27,7 @@ type ChangePasswordDialogProps = {
   variant?: "employee" | "dashboard";
   className?: string;
   /** Hide button label below this Tailwind breakpoint (md = employee portal mobile). */
-  compactBelow?: "sm" | "md";
+  compactBelow?: "sm" | "md" | "2xl";
   /**
    * Employee signed in with a default password: the dialog stays open, cannot be
    * dismissed, and onChanged runs after the new password is saved.
@@ -45,11 +45,13 @@ export function ChangePasswordDialog({
   onChanged,
 }: ChangePasswordDialogProps) {
   const compactClass =
-    compactBelow === "md"
+    compactBelow === "2xl"
+      ? "h-11 w-11 min-h-11 px-0 2xl:w-auto 2xl:px-3"
+      : compactBelow === "md"
       ? "h-11 w-11 min-h-11 px-0 md:h-11 md:min-h-11 md:w-auto md:px-3"
       : "h-11 w-11 min-h-11 px-0 sm:h-11 sm:min-h-11 sm:w-auto sm:px-3";
   const labelHiddenClass =
-    compactBelow === "md" ? "hidden md:inline" : "hidden sm:inline";
+    compactBelow === "2xl" ? "hidden 2xl:inline" : compactBelow === "md" ? "hidden md:inline" : "hidden sm:inline";
   const [open, setOpen] = useState(forced);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");

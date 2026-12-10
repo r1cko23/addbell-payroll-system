@@ -358,7 +358,6 @@ export default function DeductionsPage() {
       <div className={cn("w-full", dbPageWrapper)}>
         <DashboardPageHeader
           title="Deductions"
-          description="Bi-monthly deductions and government contributions."
         />
         <CardSection>
           <VStack gap="4">
@@ -541,7 +540,7 @@ export default function DeductionsPage() {
                 </VStack>
               </div>
 
-              <div className="mt-4 p-4 bg-gray-50 rounded-lg">
+              <div className="mt-4 p-4 bg-muted/60 rounded-lg">
                 <HStack justify="between" align="center">
                   <span className="font-semibold text-foreground">
                     Total Bi-Monthly Deductions:
@@ -659,16 +658,16 @@ export default function DeductionsPage() {
                 </VStack>
               </div>
 
-              <div className="mt-4 p-4 bg-emerald-50 rounded-lg">
+              <div className="mt-4 p-4 bg-success/10 rounded-lg">
                 <HStack justify="between" align="center">
-                  <span className="font-semibold text-emerald-700">
+                  <span className="font-semibold text-success">
                     Total Government Contributions:
                   </span>
-                  <span className="text-xl font-bold text-emerald-900">
+                  <span className="text-xl font-bold text-success">
                     {formatCurrency(govTotal)}
                   </span>
                 </HStack>
-                <BodySmall className="text-emerald-600 mt-2">
+                <BodySmall className="text-success mt-2">
                   Applied when enabled on the payslip.
                 </BodySmall>
               </div>

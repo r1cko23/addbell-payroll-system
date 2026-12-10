@@ -29,7 +29,7 @@ export type DashboardNavFilterContext = {
   canRead: (module: ModuleName) => boolean;
 };
 
-const HIDDEN_GROUPS = new Set(["Payroll", "Reports"]);
+const HIDDEN_GROUPS = new Set(["Payroll"]);
 
 export const DASHBOARD_NAV_GROUPS: readonly DashboardNavGroup[] = [
   {
@@ -117,6 +117,17 @@ export const DASHBOARD_NAV_GROUPS: readonly DashboardNavGroup[] = [
     ],
   },
   {
+    // Admin-only while these pages are checked; open to other roles later.
+    label: "Reports",
+    items: [
+      { name: "Audit", href: "/audit", adminOnly: true },
+      { name: "BIR reports", href: "/bir-reports", adminOnly: true },
+      { name: "Project profitability", href: "/project-profitability", adminOnly: true },
+      { name: "Allowances", href: "/allowances", adminOnly: true },
+      { name: "Deductions", href: "/deductions", adminOnly: true },
+    ],
+  },
+  {
     label: "Settings",
     items: [
       { name: "Settings", href: "/settings", permissionModule: "settings" },
@@ -144,7 +155,8 @@ export function filterDashboardNavGroups(
   if (ctx.isManagement) {
     return groups
       .filter((group) => !HIDDEN_GROUPS.has(group.label))
-      .map((group) => ({ ...group, items: [...group.items] }));
+      .map((group) => ({ ...group, items: group.items.filter((item) => !item.adminOnly || ctx.isAdmin) }))
+      .filter((group) => group.items.length > 0);
   }
 
   return groups

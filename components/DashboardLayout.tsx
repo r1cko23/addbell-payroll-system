@@ -11,7 +11,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const handleResize = () => {
-      if (window.innerWidth >= 768) {
+      if (window.innerWidth >= 1280) {
         setIsSidebarOpen(false);
       }
     };
@@ -41,7 +41,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         }}
       />
       {isSidebarOpen && (
-        <div className="fixed inset-0 z-40 md:hidden">
+        <div className="fixed inset-0 z-40 xl:hidden">
           <div className="absolute inset-0 bg-foreground/40" aria-hidden="true" onClick={closeSidebar} />
           <Sidebar
             className="relative z-50 h-full w-80 max-w-full shadow-lg"

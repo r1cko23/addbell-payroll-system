@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { DashboardPageHeader } from "@/components/dashboard/DashboardPageHeader";
-import { PageSubtitle } from "@/components/ui/typography";
+
 import { dbPageWrapper } from "@/lib/dashboard-ui";
 import { useUserRole } from "@/lib/hooks/useUserRole";
 import { usePermissions } from "@/lib/hooks/usePermissions";
@@ -48,12 +48,6 @@ export default function ProjectsPage() {
       <div className={dbPageWrapper}>
         <DashboardPageHeader
           title="Projects"
-          description={
-            <PageSubtitle>
-              Browse ADD-BELL jobs like the masterlist sheet. Filter by year,
-              client, and status; P.O. number is the reference.
-            </PageSubtitle>
-          }
         />
         <PoMasterlistProjectsGrid />
       </div>

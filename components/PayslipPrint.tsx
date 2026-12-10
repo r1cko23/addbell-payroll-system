@@ -3,6 +3,7 @@
 import { memo, useLayoutEffect, useMemo, useRef } from "react";
 import { format } from "date-fns";
 import { formatCurrency } from "@/utils/format";
+import { BRAND } from "@/lib/brand";
 import {
   calculateRegularOT,
   calculateNightDiff,
@@ -711,6 +712,8 @@ function PayslipPrintComponent(props: PayslipPrintProps) {
         width: "8.5in",
         padding: "0.5in",
         backgroundColor: "#fff",
+        WebkitPrintColorAdjust: "exact",
+        printColorAdjust: "exact",
         color: "#000",
         fontFamily: "Arial, sans-serif",
         fontSize: "10pt",
@@ -725,12 +728,13 @@ function PayslipPrintComponent(props: PayslipPrintProps) {
           justifyContent: "center",
           alignItems: "center",
           marginBottom: "6px",
-          borderBottom: "2px solid #000",
+          borderBottom: `2px solid ${BRAND.colors.blue}`,
+          boxShadow: `0 2px 0 ${BRAND.colors.gold}`,
           paddingBottom: "6px",
         }}
       >
         <img
-          src="/add-bell-logo-new.png"
+          src={BRAND.logo.full}
           alt="Add-bell Technical Services, Inc."
           style={{
             height: "72px",
@@ -750,6 +754,7 @@ function PayslipPrintComponent(props: PayslipPrintProps) {
           fontSize: "18pt",
           fontWeight: "bold",
           letterSpacing: "3px",
+          color: BRAND.colors.navy,
           marginBottom: "15px",
         }}
       >

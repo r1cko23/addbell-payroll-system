@@ -584,3 +584,25 @@
     padding: 0;
   }
 }
+
+/* Per-row actions stay quiet until that row is the pointer or keyboard target (touch always shows them). */
+@layer components {
+  @media (hover: hover) and (pointer: fine) {
+    .row-actions {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 120ms ease-out;
+    }
+    :is(tr, li, .row-hover):is(:hover, :focus-within) .row-actions,
+    .row-actions:is(:focus-within, [data-state="open"]),
+    .row-actions:has([data-state="open"]) {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) {
+    .row-actions {
+      transition: none;
+    }
+  }
+}

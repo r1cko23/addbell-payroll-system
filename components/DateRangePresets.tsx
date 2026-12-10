@@ -475,13 +475,13 @@ export function DateRangePresets({
   // Get leave color
   const getLeaveColor = (leaveType: string) => {
     const colors: Record<string, string> = {
-      SIL: "bg-blue-100 border-blue-300 text-blue-800",
-      LWOP: "bg-gray-100 border-gray-300 text-gray-800",
+      SIL: "bg-info/15 border-info/40 text-info",
+      LWOP: "bg-muted border-border text-foreground",
       "Maternity Leave": "bg-purple-100 border-purple-300 text-purple-800",
       "Paternity Leave": "bg-cyan-100 border-cyan-300 text-cyan-800",
     };
     return (
-      colors[leaveType] || "bg-emerald-100 border-emerald-300 text-emerald-800"
+      colors[leaveType] || "bg-success/15 border-success/40 text-success"
     );
   };
 

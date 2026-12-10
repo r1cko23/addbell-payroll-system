@@ -65,9 +65,9 @@ type TimesheetPayload = {
 };
 
 const statusBadge: Record<string, string> = {
-  finalized: "bg-emerald-100 text-emerald-900 border-emerald-200",
-  draft: "bg-slate-100 text-slate-800 border-slate-200",
-  preview: "bg-blue-100 text-blue-900 border-blue-200",
+  finalized: "bg-success/15 text-success border-success/30",
+  draft: "bg-muted text-foreground border-border",
+  preview: "bg-info/15 text-info border-info/30",
 };
 
 export default function EmployeeMyTimesheetPage() {

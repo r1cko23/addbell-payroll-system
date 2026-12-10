@@ -35,7 +35,7 @@ export function CutoffStepper({ steps, onStepSelect }: Props) {
                 selected
                   ? "bg-card text-foreground shadow-sm"
                   : "text-muted-foreground",
-                step.status === "attention" ? "text-amber-800" : null,
+                step.status === "attention" ? "text-foreground" : null,
                 interactive ? "cursor-pointer" : "cursor-default"
               )}
               aria-current={selected ? "step" : undefined}

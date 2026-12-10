@@ -34,6 +34,7 @@ import {
   type PayoutRunKind,
   type PayoutRunLine,
 } from "@/lib/payout-runs";
+import { askConfirm } from "@/components/ui/confirm-dialog";
 
 const RUN_COLUMNS = "id, kind, year, name, status, source_file, record_count, total_amount, created_at, posted_at, voided_at";
 const EMPLOYEE_COLUMNS = "id, employee_id, full_name, salary_basis, base_rate, is_active, bank_account_number";
@@ -156,7 +157,7 @@ export default function PayoutRunsPage() {
       toast.error(`The ${y} ${PAYOUT_RUN_KIND_LABELS[kind]} run is already posted`);
       return;
     }
-    if (existing && !window.confirm(`Rebuild the ${y} ${PAYOUT_RUN_KIND_LABELS[kind]} draft? Its current lines are replaced.`)) {
+    if (existing && !(await askConfirm({ title: `Rebuild the ${y} ${PAYOUT_RUN_KIND_LABELS[kind]} draft?`, description: "Its current lines are replaced.", confirmLabel: "Rebuild" }))) {
       return;
     }
     setBusy("build");
@@ -235,11 +236,12 @@ export default function PayoutRunsPage() {
 
   async function setStatus(run: PayoutRun, status: "posted" | "void") {
     const label = payoutRunTitle(run);
-    const question =
+    const ok = await askConfirm(
       status === "posted"
-        ? `Post the ${label} run? ${run.record_count} people, ${formatCurrency(run.total_amount)}. Posted runs are locked and can't be changed.`
-        : `Void the ${label} draft? You can build a new one after.`;
-    if (!window.confirm(question)) return;
+        ? { title: `Post the ${label} run?`, description: `${run.record_count} people, ${formatCurrency(run.total_amount)}. Posted runs are locked and can't be changed.`, confirmLabel: "Post" }
+        : { title: `Void the ${label} draft?`, description: "You can build a new one after.", confirmLabel: "Void", destructive: true }
+    );
+    if (!ok) return;
     setBusy(status);
     const { error } = await supabase
       .from("payout_runs" as any)

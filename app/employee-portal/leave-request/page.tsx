@@ -684,7 +684,7 @@ export default function LeaveRequestPage() {
                   <Icon
                     name="ClockClockwise"
                     size={IconSizes.sm}
-                    className="text-amber-600"
+                    className="text-warning"
                   />
                   <BodySmall className="font-medium text-muted-foreground">
                     Pending
@@ -701,7 +701,7 @@ export default function LeaveRequestPage() {
                   <Icon
                     name="CheckCircle"
                     size={IconSizes.sm}
-                    className="text-emerald-600"
+                    className="text-success"
                   />
                   <BodySmall className="font-medium text-muted-foreground">
                     Approved
@@ -718,7 +718,7 @@ export default function LeaveRequestPage() {
                   <Icon
                     name="CalendarBlank"
                     size={IconSizes.sm}
-                    className="text-emerald-600"
+                    className="text-success"
                   />
                   <BodySmall className="font-medium text-muted-foreground">
                     Allotted SIL Credits
@@ -814,7 +814,7 @@ export default function LeaveRequestPage() {
                           </strong>
                         </p>
                         {silCredits !== null && silCredits <= 0 && (
-                          <p className="text-red-600 font-medium">
+                          <p className="text-destructive font-medium">
                             You have no SIL credits available. Please select
                             LWOP instead.
                           </p>
@@ -1139,7 +1139,7 @@ export default function LeaveRequestPage() {
                                   {formatApprovalTime(
                                     request.project_manager_approved_at
                                   ) && (
-                                    <div className="text-emerald-700">
+                                    <div className="text-success">
                                       {formatApprovalTime(
                                         request.project_manager_approved_at
                                       )}
@@ -1170,7 +1170,7 @@ export default function LeaveRequestPage() {
                                   {formatApprovalTime(
                                     request.project_manager_approved_at
                                   ) && (
-                                    <div className="text-emerald-700">
+                                    <div className="text-success">
                                       {formatApprovalTime(
                                         request.project_manager_approved_at
                                       )}
@@ -1186,7 +1186,7 @@ export default function LeaveRequestPage() {
                                     <div>{request.hr_approval_name}</div>
                                   )}
                                   {formatApprovalTime(request.hr_approved_at) && (
-                                    <div className="text-emerald-700">
+                                    <div className="text-success">
                                       {formatApprovalTime(request.hr_approved_at)}
                                     </div>
                                   )}
@@ -1230,9 +1230,9 @@ export default function LeaveRequestPage() {
                           />
                         )}
                       {request.status === "rejected" && request.rejection_reason && (
-                        <div className="mb-2 rounded-md border border-red-200 bg-red-50 p-2 text-sm">
-                          <strong className="text-red-900">Rejection Reason:</strong>
-                          <div className="mt-1 text-red-800">
+                        <div className="mb-2 rounded-md border border-destructive/30 bg-destructive/10 p-2 text-sm">
+                          <strong className="text-destructive">Rejection Reason:</strong>
+                          <div className="mt-1 text-destructive">
                             {request.rejection_reason}
                           </div>
                         </div>

@@ -73,8 +73,8 @@ function formatPhp(amount: number): string {
 }
 
 function outcomeBadgeClass(outcome: FundRequestHistoryOutcome): string {
-  if (outcome === "approved") return "bg-emerald-100 text-emerald-800 border-emerald-200";
-  return "bg-red-100 text-red-800 border-red-200";
+  if (outcome === "approved") return "bg-success/15 text-success border-success/30";
+  return "bg-destructive/15 text-destructive border-destructive/30";
 }
 
 function sumAmount(rows: FundRequestHistoryRow[]): number {
@@ -353,22 +353,22 @@ export function FundRequestCutoffHistory({ detailHrefBase }: FundRequestCutoffHi
                     <tr aria-hidden>
                       <td
                         colSpan={6}
-                        className="h-0 border-t-4 border-double border-emerald-700/50 bg-muted/25 p-0"
+                        className="h-0 border-t-4 border-double border-success bg-muted/25 p-0"
                       />
                     </tr>
                   ) : null}
-                  <tr className="border-y-2 border-emerald-700/70 bg-emerald-50/90">
+                  <tr className="border-y-2 border-success bg-success/10">
                     <td
                       colSpan={3}
-                      className="border-l-4 border-emerald-700 px-4 py-3 text-sm font-bold uppercase tracking-wide text-emerald-950"
+                      className="border-l-4 border-success px-4 py-3 text-sm font-bold uppercase tracking-wide text-success"
                     >
                       {group.clientName}
-                      <span className="ml-2 text-xs font-semibold normal-case text-emerald-800/70">
+                      <span className="ml-2 text-xs font-semibold normal-case text-success">
                         ({group.requests.length} request
                         {group.requests.length === 1 ? "" : "s"})
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right text-sm font-bold tabular-nums text-emerald-950">
+                    <td className="px-4 py-3 text-right text-sm font-bold tabular-nums text-success">
                       {formatPhp(group.subtotalNet)}
                     </td>
                     <td colSpan={2} />
@@ -417,19 +417,19 @@ export function FundRequestCutoffHistory({ detailHrefBase }: FundRequestCutoffHi
               key={group.key}
               className={cn(
                 "space-y-3",
-                groupIndex > 0 && "border-t-4 border-double border-emerald-700/50 pt-4"
+                groupIndex > 0 && "border-t-4 border-double border-success pt-4"
               )}
             >
-              <div className="rounded-lg border-2 border-emerald-700/70 bg-emerald-50/90 px-4 py-3">
-                <p className="text-sm font-bold uppercase tracking-wide text-emerald-950">
+              <div className="rounded-lg border-2 border-success bg-success/10 px-4 py-3">
+                <p className="text-sm font-bold uppercase tracking-wide text-success">
                   {group.clientName}
                 </p>
                 <div className="mt-2 flex items-center justify-between gap-3">
-                  <p className="text-xs text-emerald-800/80">
+                  <p className="text-xs text-success">
                     {group.requests.length} request
                     {group.requests.length === 1 ? "" : "s"}
                   </p>
-                  <p className="text-sm font-bold tabular-nums text-emerald-950">
+                  <p className="text-sm font-bold tabular-nums text-success">
                     {formatPhp(group.subtotalNet)}
                   </p>
                 </div>

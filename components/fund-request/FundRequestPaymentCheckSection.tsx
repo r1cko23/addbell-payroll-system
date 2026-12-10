@@ -354,7 +354,7 @@ export function FundRequestPaymentCheckSection({
             PDF or image (JPG, PNG, WEBP). Images are resized to about 400 KB. Max 5MB.
           </p>
           {selectedFile && !fileError ? (
-            <p className="text-sm text-emerald-700">
+            <p className="text-sm text-success">
               Selected: {selectedFile.name} (
               {(selectedFile.size / 1024 / 1024).toFixed(2)} MB)
             </p>

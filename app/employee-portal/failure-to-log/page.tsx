@@ -309,7 +309,7 @@ export default function FailureToLogPage() {
                   <Icon
                     name="ClockClockwise"
                     size={IconSizes.sm}
-                    className="text-amber-600"
+                    className="text-warning"
                   />
                   <BodySmall className="font-medium text-muted-foreground">
                     Pending
@@ -326,7 +326,7 @@ export default function FailureToLogPage() {
                   <Icon
                     name="CheckCircle"
                     size={IconSizes.sm}
-                    className="text-emerald-600"
+                    className="text-success"
                   />
                   <BodySmall className="font-medium text-muted-foreground">
                     Approved
@@ -545,7 +545,7 @@ export default function FailureToLogPage() {
                                 </div>
                               )}
                               {(request.approved_at || request.updated_at) && (
-                                <div className="text-emerald-700">
+                                <div className="text-success">
                                   {formatSafe(
                                     request.approved_at || request.updated_at,
                                     "MMM dd, yyyy h:mm a"
@@ -569,7 +569,7 @@ export default function FailureToLogPage() {
                                 <div>{request.final_approval_name}</div>
                               )}
                               {request.approved_at && (
-                                <div className="text-emerald-700">
+                                <div className="text-success">
                                   {formatSafe(
                                     request.approved_at,
                                     "MMM dd, yyyy h:mm a"
@@ -598,9 +598,9 @@ export default function FailureToLogPage() {
                     ) : null}
                     <RequestHistoryReasonRow reason={request.reason} />
                     {request.status === "rejected" && request.rejection_reason && (
-                      <div className="mb-2 rounded-md border border-red-200 bg-red-50 p-2 text-sm">
-                        <strong className="text-red-900">Rejection Reason:</strong>
-                        <div className="mt-1 text-red-800">
+                      <div className="mb-2 rounded-md border border-destructive/30 bg-destructive/10 p-2 text-sm">
+                        <strong className="text-destructive">Rejection Reason:</strong>
+                        <div className="mt-1 text-destructive">
                           {request.rejection_reason}
                         </div>
                       </div>

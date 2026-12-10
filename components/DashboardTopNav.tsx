@@ -18,6 +18,12 @@ import { useDashboardNavGroups } from "@/lib/hooks/useDashboardNavGroups";
 import { cn } from "@/lib/utils";
 import { dbAppBarNavActive, dbAppBarNavIdle } from "@/lib/dashboard-ui";
 
+/** Shorter labels so every group fits the top bar without scrolling. */
+const SHORT_LABELS: Record<string, string> = {
+  "Time & Attendance": "Time",
+  "Requests & Approvals": "Approvals",
+};
+
 function DashboardTopNavInner({ className }: { className?: string }) {
   const { groups, activeGroup, loading } = useDashboardNavGroups();
 
@@ -42,13 +48,13 @@ function DashboardTopNavInner({ className }: { className?: string }) {
               <Button
                 variant="ghost"
                 className={cn(
-                  "shrink-0 gap-1 px-2.5 text-xs font-semibold uppercase tracking-wide",
+                  "shrink-0 gap-1 px-2.5 text-sm font-medium",
                   isActive ? dbAppBarNavActive : dbAppBarNavIdle
                 )}
                 aria-current={isActive ? "true" : undefined}
                 data-testid={dashboardNavGroupTestId(group.label)}
               >
-                {group.label}
+                {SHORT_LABELS[group.label] ?? group.label}
                 <CaretDown className="h-3 w-3" aria-hidden />
               </Button>
             </DropdownMenuTrigger>

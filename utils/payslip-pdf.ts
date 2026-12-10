@@ -1,6 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { formatCurrency } from "@/utils/format";
+import { BRAND, BRAND_PDF_TABLE, drawPdfBrandHeader } from "@/lib/brand";
 import {
   getAttendanceDataFromEarningsBreakdown,
   resolveAllowanceForPayslipDisplay,
@@ -18,23 +18,17 @@ export type PayslipPdfInput = {
   companyName?: string;
 };
 
+// jsPDF's built-in Helvetica has no ₱ glyph (it prints "±" and spaced digits), so amounts go out bare under an "Amount (PHP)" head.
 function money(value: number): string {
-  return formatCurrency(Number(value || 0));
+  return Number(value || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 export function generatePayslipPdfBytes(input: PayslipPdfInput): ArrayBuffer {
-  const companyName = input.companyName || "Add-bell Technical Services, Inc.";
   const doc = new jsPDF("portrait", "mm", "letter");
-  const pageWidth = doc.internal.pageSize.getWidth();
-  let y = 16;
-
-  doc.setFontSize(14);
-  doc.setFont("helvetica", "bold");
-  doc.text(companyName, pageWidth / 2, y, { align: "center" });
-  y += 7;
-  doc.setFontSize(12);
-  doc.text("Payslip", pageWidth / 2, y, { align: "center" });
-  y += 10;
+  let y = drawPdfBrandHeader(doc, {
+    title: "Payslip",
+    subtitle: input.companyName && input.companyName !== BRAND.legalName ? input.companyName : BRAND.legalName,
+  });
 
   doc.setFontSize(10);
   doc.setFont("helvetica", "normal");
@@ -72,8 +66,8 @@ export function generatePayslipPdfBytes(input: PayslipPdfInput): ArrayBuffer {
         String(Number(day.overtimeHours || 0).toFixed(2)),
         String(Number(day.nightDiffHours || 0).toFixed(2)),
       ]),
-      styles: { fontSize: 8 },
-      headStyles: { fillColor: [30, 64, 120] },
+      ...BRAND_PDF_TABLE,
+      styles: { ...BRAND_PDF_TABLE.styles, fontSize: 8 },
       margin: { left: 14, right: 14 },
     });
     y = (doc as any).lastAutoTable.finalY + 8;
@@ -126,10 +120,18 @@ export function generatePayslipPdfBytes(input: PayslipPdfInput): ArrayBuffer {
 
   autoTable(doc, {
     startY: y,
-    head: [["Summary", "Amount"]],
+    head: [["Summary", "Amount (PHP)"]],
     body: summaryRows,
-    styles: { fontSize: 9 },
-    headStyles: { fillColor: [30, 64, 120] },
+    ...BRAND_PDF_TABLE,
+    styles: { ...BRAND_PDF_TABLE.styles, fontSize: 9 },
+    didParseCell: (cell: any) => {
+      if (cell.section === "body" && cell.row.index === summaryRows.length - 1) {
+        cell.cell.styles.fontStyle = "bold";
+        cell.cell.styles.fillColor = BRAND_PDF_TABLE.footStyles.fillColor;
+        cell.cell.styles.textColor = BRAND_PDF_TABLE.footStyles.textColor;
+      }
+      if (cell.section === "body" && cell.column.index === 1) cell.cell.styles.halign = "right";
+    },
     margin: { left: 14, right: 14 },
   });
 

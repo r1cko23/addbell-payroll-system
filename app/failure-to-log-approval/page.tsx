@@ -993,7 +993,6 @@ export default function FailureToLogApprovalPage() {
       <div className={cn("w-full", dbPageWrapper)}>
         <DashboardPageHeader
           title="Failure to log"
-          description="Review and act on pending missed-punch requests."
         />
 
         {/* Stats */}
@@ -1279,10 +1278,10 @@ export default function FailureToLogApprovalPage() {
                             variant="outline"
                             className={
                               isDone
-                                  ? "bg-emerald-600 text-white border-emerald-600"
+                                  ? "bg-success text-white border-success"
                                 : isCurrent
-                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                  : "bg-slate-50 text-slate-500 border-slate-200"
+                                  ? "bg-success/10 text-success border-success/30"
+                                  : "bg-muted/60 text-muted-foreground border-border"
                             }
                           >
                             {index + 1}. {label}

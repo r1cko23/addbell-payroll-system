@@ -110,10 +110,10 @@ export interface LeaveRequestCardProps {
 function getLeaveTypeColor(leaveType: LeaveRequestCardData["leaveType"]) {
   const colors = {
     SIL: {
-      bg: "bg-blue-50",
-      border: "border-blue-200",
-      text: "text-blue-700",
-      badge: "bg-blue-100 text-blue-800 border-blue-200",
+      bg: "bg-info/10",
+      border: "border-info/30",
+      text: "text-info",
+      badge: "bg-info/15 text-info border-info/30",
     },
     LWOP: {
       bg: "bg-purple-50",
@@ -150,22 +150,22 @@ function getStatusBadge(status: LeaveRequestCardData["status"]) {
     approved_by_manager: {
       variant: "default" as const,
       label: "Manager Approved",
-      className: "bg-emerald-600 text-white border-emerald-600",
+      className: "bg-success text-white border-success",
     },
     approved_by_hr: {
       variant: "default" as const,
       label: "HR Approved",
-      className: "bg-emerald-600 text-white border-emerald-600",
+      className: "bg-success text-white border-success",
     },
     rejected: {
       variant: "destructive" as const,
       label: "Rejected",
-      className: "bg-red-100 text-red-800 border-red-200",
+      className: "bg-destructive/15 text-destructive border-destructive/30",
     },
     cancelled: {
       variant: "secondary" as const,
       label: "Cancelled",
-      className: "bg-gray-100 text-gray-800 border-gray-200",
+      className: "bg-muted text-foreground border-border",
     },
   };
   return badges[status];
@@ -396,7 +396,7 @@ export function LeaveRequestCard({
                 size={IconSizes.sm}
                 className="text-muted-foreground"
               />
-              <BodySmall className="font-semibold text-emerald-600">
+              <BodySmall className="font-semibold text-success">
                 {duration.display}
               </BodySmall>
             </HStack>
@@ -416,8 +416,8 @@ export function LeaveRequestCard({
                 request.leaveType === "SIL" &&
                   request.availableCredits !== undefined &&
                   (request.totalDays || 0) > (request.availableCredits || 0)
-                  ? "border-red-200 bg-red-50"
-                  : "border-emerald-200 bg-emerald-50"
+                  ? "border-destructive/30 bg-destructive/10"
+                  : "border-success/30 bg-success/10"
               )}
             >
               <HStack gap="2" align="center">
@@ -428,8 +428,8 @@ export function LeaveRequestCard({
                     request.leaveType === "SIL" &&
                     request.availableCredits !== undefined &&
                     (request.totalDays || 0) > (request.availableCredits || 0)
-                      ? "text-red-600"
-                      : "text-emerald-600"
+                      ? "text-destructive"
+                      : "text-success"
                   }
                 />
                 <BodySmall
@@ -437,8 +437,8 @@ export function LeaveRequestCard({
                     request.leaveType === "SIL" &&
                     request.availableCredits !== undefined &&
                     (request.totalDays || 0) > (request.availableCredits || 0)
-                      ? "text-red-700 font-semibold"
-                      : "text-emerald-700"
+                      ? "text-destructive font-semibold"
+                      : "text-success"
                   }
                 >
                   {request.leaveType === "SIL" &&
@@ -506,7 +506,7 @@ export function LeaveRequestCard({
               {request.status === "rejected" &&
                 request.rejectedBy &&
                 !request.approvedByManagerName && (
-                  <Caption className="text-red-600">
+                  <Caption className="text-destructive">
                     Rejected by Manager: {request.rejectedBy}
                     {request.rejectionReason && ` - ${request.rejectionReason}`}
                   </Caption>
@@ -516,7 +516,7 @@ export function LeaveRequestCard({
               {request.status === "rejected" &&
                 request.rejectedBy &&
                 request.approvedByManagerName && (
-                  <Caption className="text-red-600">
+                  <Caption className="text-destructive">
                     Rejected by HR: {request.rejectedBy}
                     {request.rejectionReason && ` - ${request.rejectionReason}`}
                   </Caption>

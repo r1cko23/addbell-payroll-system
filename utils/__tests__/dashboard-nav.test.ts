@@ -25,8 +25,25 @@ describe("dashboard top-nav groups", () => {
       "People",
       "Time & Attendance",
       "Requests & Approvals",
+      "Reports",
       "Settings",
     ]);
+  });
+
+  it("shows Reports and Storage Monitor to the admin only", () => {
+    const admin = filterDashboardNavGroups(DASHBOARD_NAV_GROUPS, allowAll);
+    expect(admin.find((g) => g.label === "Reports")?.items.map((i) => i.name)).toContain("BIR reports");
+    for (const role of ["upper_management", "hr"]) {
+      const groups = filterDashboardNavGroups(DASHBOARD_NAV_GROUPS, {
+        ...allowAll,
+        role,
+        isAdmin: false,
+        isManagement: role === "upper_management",
+        isHR: role === "hr",
+      });
+      expect(groups.some((g) => g.label === "Reports")).toBe(false);
+      expect(groups.flatMap((g) => g.items).some((i) => i.name === "Storage Monitor")).toBe(false);
+    }
   });
 
   it("keeps Executive Dashboard in Overview for management", () => {

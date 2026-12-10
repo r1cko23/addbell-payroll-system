@@ -1,4 +1,5 @@
 import jsPDF from "jspdf";
+import { BRAND, brandRgb, drawPdfBrandHeader } from "@/lib/brand";
 
 function safeNumber(n: unknown) {
   const x = Number(n ?? 0);
@@ -40,13 +41,13 @@ export function generatePayrollRunTemplatePDF(params: {
   let y = M;
 
   const drawTitle = () => {
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(13);
-    doc.text(params.title || "ADD-BELL TECHNICAL SERVICES INC.", PAGE_W / 2, y, { align: "center" });
-    y += 7;
-    doc.setFontSize(10);
-    doc.text(params.subtitle || "", PAGE_W / 2, y, { align: "center" });
-    y += 6;
+    y = drawPdfBrandHeader(doc, {
+      title: params.title || BRAND.legalNameUpper,
+      subtitle: params.subtitle || undefined,
+      margin: M,
+      top: y,
+      logoHeight: 10,
+    }) - 3;
   };
 
   const buildColWidths = (colIdxs: number[]) => {
@@ -82,11 +83,11 @@ export function generatePayrollRunTemplatePDF(params: {
       if (isHeader) {
         if (earningsSet.has(c)) doc.setFillColor(234, 246, 234);
         else if (deductionsSet.has(c)) doc.setFillColor(255, 234, 234);
-        else if (netSet.has(c)) doc.setFillColor(234, 241, 255);
-        else doc.setFillColor(245, 245, 245);
+        else if (netSet.has(c)) doc.setFillColor(...brandRgb("goldTint"));
+        else doc.setFillColor(...brandRgb("blueTint"));
         doc.rect(x, y, w, rowH, "F");
       }
-      doc.setDrawColor(210, 210, 210);
+      doc.setDrawColor(...brandRgb("line"));
       doc.rect(x, y, w, rowH, "S");
 
       const text = fmtCell(row?.[c]);

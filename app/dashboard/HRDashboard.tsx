@@ -417,7 +417,7 @@ export default function HRDashboard() {
             </div>
           )}
           {unassignedActiveEmployees > 0 ? (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            <div className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-foreground">
               {unassignedActiveEmployees} active employee(s) are currently unassigned to a department.
             </div>
           ) : null}

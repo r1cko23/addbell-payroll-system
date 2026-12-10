@@ -354,7 +354,7 @@ function OfficialBlankOverlay({
 
   return (
     <div
-      className="relative w-full overflow-hidden rounded-[2px] border border-slate-300 bg-white shadow-sm"
+      className="relative w-full overflow-hidden rounded-[2px] border border-border bg-white shadow-sm"
       style={{
         aspectRatio: `${pageWidthMm} / ${pageHeightMm}`,
         containerType: "size",
@@ -393,7 +393,7 @@ export function FundRequestCheckLayoutPreview({
         <span
           className={cn(
             "rounded px-1.5 py-0.5 text-[10px] font-semibold text-white",
-            bank === "bpi" ? "bg-red-700" : "bg-slate-800"
+            bank === "bpi" ? "bg-destructive" : "bg-muted-foreground/30"
           )}
         >
           {bank.toUpperCase()}

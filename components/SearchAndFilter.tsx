@@ -316,7 +316,7 @@ export function highlightSearchTerms(
     parts.push(
       <mark
         key={`${match.start}-${match.end}`}
-        className="bg-yellow-200 text-yellow-900 px-0.5 rounded"
+        className="bg-warning/20 text-foreground px-0.5 rounded"
       >
         {text.substring(match.start, match.end)}
       </mark>

@@ -42,6 +42,7 @@ import { DashboardMobileField } from "@/components/dashboard/DashboardMobileFiel
 import { DashboardPageHeader } from "@/components/dashboard/DashboardPageHeader";
 import { dbHeaderActions, dbHeaderButton, dbDialogContent, dbDialogFooter, dbPageWrapper, dbTableShell } from "@/lib/dashboard-ui";
 import { EmployeeFormSection } from "@/components/employees/EmployeeFormSection";
+import { DashboardTablePagination, paginateItems } from "@/components/dashboard/DashboardTablePagination";
 
 interface Employee {
   id: string;
@@ -210,6 +211,8 @@ export default function EmployeesPage() {
   const [overtimeGroups, setOvertimeGroups] = useState<OvertimeGroup[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  useEffect(() => setPage(1), [searchTerm, statusFilter]);
   const [showModal, setShowModal] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
   const [formData, setFormData] = useState({ ...emptyForm });
@@ -603,6 +606,8 @@ export default function EmployeesPage() {
       });
     });
 
+  const { pageItems: pagedEmployees, pageCount, safePage } = paginateItems(filteredEmployees, page);
+
   async function exportEmployeeMasterlistToPDF() {
     setGeneratingPDF(true);
     try {
@@ -756,7 +761,7 @@ export default function EmployeesPage() {
               <>
               <DbMobileBlock>
                 <div className="space-y-2">
-                  {filteredEmployees.map((employee) => (
+                  {pagedEmployees.map((employee) => (
                     <div
                       key={employee.id}
                       className="rounded-lg border border-border/80 bg-card p-3"
@@ -875,7 +880,7 @@ export default function EmployeesPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                      {filteredEmployees.map((employee) => (
+                      {pagedEmployees.map((employee) => (
                         <TableRow key={employee.id} className="h-auto hover:bg-muted/50">
                           <TableCell className="whitespace-nowrap py-2 font-mono text-sm font-semibold">
                             {employee.company_id_no}
@@ -938,7 +943,7 @@ export default function EmployeesPage() {
                             </Badge>
                           </TableCell>
                           <TableCell className="w-[130px] py-2 text-right">
-                            <HStack gap="2" justify="end" className="whitespace-nowrap">
+                            <HStack gap="2" justify="end" className="row-actions whitespace-nowrap">
                               <Link href={`/employees/${employee.id}`}>
                                 <Button
                                   size="sm"
@@ -977,6 +982,12 @@ export default function EmployeesPage() {
                   </TableBody>
                 </Table>
               </DbDesktopBlock>
+              <DashboardTablePagination
+                page={safePage}
+                pageCount={pageCount}
+                total={filteredEmployees.length}
+                onPageChange={setPage}
+              />
               </>
             )}
           </CardSection>

@@ -198,12 +198,12 @@ export function FundRequestApprovedExportDialog({
           </Button>
         </div>
 
-        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-amber-900/80">
+        <div className="rounded-lg border border-warning/30 bg-warning/10 px-4 py-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-foreground">
             Cutoff total
           </p>
-          <p className="text-xl font-bold text-amber-950">{formatPhp(grandTotal)}</p>
-          <p className="mt-1 text-sm text-amber-900/80">
+          <p className="text-xl font-bold text-foreground">{formatPhp(grandTotal)}</p>
+          <p className="mt-1 text-sm text-foreground">
             {rows.length} request{rows.length === 1 ? "" : "s"} · {groups.length} payee
             {groups.length === 1 ? "" : "s"} · {cutoffLabel}
           </p>

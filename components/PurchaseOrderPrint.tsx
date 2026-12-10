@@ -4,16 +4,17 @@ import { forwardRef } from "react";
 import { formatCurrency } from "@/utils/format";
 import type { PurchaseOrder } from "@/types/purchase-order";
 import { poVatTotals } from "@/lib/po-vat";
+import { BRAND } from "@/lib/brand";
 
 /** Addbell brand colors - from logo (reddish-brown/sepia + blue) */
 const COLORS = {
-  blue: "#1e40af",
-  blueLight: "#3b82f6",
-  blueMuted: "#dbeafe",
-  sepia: "#8B6354",
-  sepiaLight: "#f5f0ed",
-  dark: "#1e293b",
-  muted: "#64748b",
+  blue: BRAND.colors.blue,
+  blueLight: BRAND.colors.blue,
+  blueMuted: BRAND.colors.blueTint,
+  sepia: BRAND.colors.gold,
+  sepiaLight: BRAND.colors.goldTint,
+  dark: BRAND.colors.ink,
+  muted: BRAND.colors.muted,
 };
 
 interface PurchaseOrderPrintProps {
@@ -66,7 +67,7 @@ export const PurchaseOrderPrint = forwardRef<
         >
           <div style={{ flexShrink: 0, overflow: "visible" }}>
             <img
-              src="/add-bell-logo-new.png"
+              src={BRAND.logo.full}
               alt="Add-bell Technical Services, Inc."
               width={220}
               height={48}

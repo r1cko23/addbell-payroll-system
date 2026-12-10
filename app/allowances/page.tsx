@@ -218,7 +218,6 @@ export default function AllowancesPage() {
       <div className={cn("w-full", dbPageWrapper)}>
         <DashboardPageHeader
           title="Cutoff allowances"
-          description="Manual allowances per cutoff period."
         />
         <CardSection>
           <VStack gap="4">
@@ -333,12 +332,12 @@ export default function AllowancesPage() {
                   </VStack>
                 </div>
 
-                <div className="mt-4 p-4 bg-blue-50 rounded-lg">
+                <div className="mt-4 p-4 bg-info/10 rounded-lg">
                   <HStack justify="between" align="center">
-                    <span className="font-semibold text-blue-700">
+                    <span className="font-semibold text-info">
                       Total Allowances:
                     </span>
-                    <span className="text-xl font-bold text-blue-900">
+                    <span className="text-xl font-bold text-info">
                       {formatCurrency(
                         Math.round(
                           (parseFloat(formData.transpo_allowance || "0") +

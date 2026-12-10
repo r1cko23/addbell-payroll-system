@@ -1116,44 +1116,44 @@ function PayslipDetailedBreakdownComponent({
     <div className="w-full">
       {/* Employee Name - Compact */}
       <div className="mb-2">
-        <h3 className="text-sm font-semibold text-gray-700">
+        <h3 className="text-sm font-semibold text-foreground">
           {employee.full_name}
         </h3>
       </div>
 
       {/* Basic Earning(s) Section - Compact */}
       <div className="mb-3">
-        <h4 className="text-sm font-semibold mb-2 text-gray-800">
+        <h4 className="text-sm font-semibold mb-2 text-foreground">
           Basic Earning(s)
         </h4>
-        <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+        <div className="bg-white rounded-lg border border-border overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="bg-gray-50 border-b border-gray-200">
-                  <th className="px-2 py-1.5 text-left text-xs font-semibold text-gray-700">
+                <tr className="bg-muted/60 border-b border-border">
+                  <th className="px-2 py-1.5 text-left text-xs font-semibold text-foreground">
                     Hours Worked
                   </th>
-                  <th className="px-2 py-1.5 text-right text-xs font-semibold text-gray-700">
+                  <th className="px-2 py-1.5 text-right text-xs font-semibold text-foreground">
                     Hourly Rate
                   </th>
-                  <th className="px-2 py-1.5 text-right text-xs font-semibold text-gray-700">
+                  <th className="px-2 py-1.5 text-right text-xs font-semibold text-foreground">
                     Basic Salary
                   </th>
-                  <th className="px-2 py-1.5 text-right text-xs font-semibold text-gray-700">
+                  <th className="px-2 py-1.5 text-right text-xs font-semibold text-foreground">
                     Gross Pay
                   </th>
                 </tr>
               </thead>
               <tbody>
-                <tr className="bg-white hover:bg-gray-50 transition-colors">
-                  <td className="px-2 py-1.5 text-xs font-medium text-gray-900">
+                <tr className="bg-white hover:bg-muted/60 transition-colors">
+                  <td className="px-2 py-1.5 text-xs font-medium text-foreground">
                     {(totalHoursWorked - silSplit.sil.hours).toFixed(2)}
                   </td>
-                  <td className="px-2 py-1.5 text-xs text-right font-mono text-gray-700">
+                  <td className="px-2 py-1.5 text-xs text-right font-mono text-foreground">
                     {(Math.round(ratePerHour * 100) / 100).toFixed(2)}
                   </td>
-                  <td className="px-2 py-1.5 text-xs text-right font-semibold text-gray-900">
+                  <td className="px-2 py-1.5 text-xs text-right font-semibold text-foreground">
                     {formatCurrency(silSplit.basic.amount)}
                   </td>
                   <td className="px-2 py-1.5 text-xs text-right font-bold text-primary-700">
@@ -1169,25 +1169,25 @@ function PayslipDetailedBreakdownComponent({
       {/* Overtimes/Holiday Earning(s) Section — regular row uses weekly cutoff base hours; premiums below */}
       <div className="mt-3">
         <div className="flex items-center gap-2 mb-2">
-          <h4 className="text-sm font-semibold text-gray-800">
+          <h4 className="text-sm font-semibold text-foreground">
             Overtimes/Holiday Earning(s)
           </h4>
         </div>
-        <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+        <div className="bg-white rounded-lg border border-border overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="bg-gray-50 border-b border-gray-200">
-                  <th className="px-2 py-1.5 text-left text-xs font-semibold text-gray-700">
+                <tr className="bg-muted/60 border-b border-border">
+                  <th className="px-2 py-1.5 text-left text-xs font-semibold text-foreground">
                     Component
                   </th>
-                  <th className="px-2 py-1.5 text-right text-xs font-semibold text-gray-700">
+                  <th className="px-2 py-1.5 text-right text-xs font-semibold text-foreground">
                     #Hours
                   </th>
-                  <th className="px-2 py-1.5 text-right text-xs font-semibold text-gray-700">
+                  <th className="px-2 py-1.5 text-right text-xs font-semibold text-foreground">
                     Rate Multiplier
                   </th>
-                  <th className="px-2 py-1.5 text-right text-xs font-semibold text-gray-700">
+                  <th className="px-2 py-1.5 text-right text-xs font-semibold text-foreground">
                     Amount
                   </th>
                 </tr>
@@ -1212,20 +1212,20 @@ function PayslipDetailedBreakdownComponent({
                       <tr
                         className={`transition-colors ${
                           hasValue
-                            ? "bg-white hover:bg-gray-50"
-                            : "bg-gray-50/50 opacity-60"
+                            ? "bg-white hover:bg-muted/60"
+                            : "bg-muted/60 opacity-60"
                         }`}
                       >
-                        <td className="px-2 py-1.5 text-xs font-medium text-gray-900">
+                        <td className="px-2 py-1.5 text-xs font-medium text-foreground">
                           {label}
                         </td>
-                        <td className="px-2 py-1.5 text-xs text-right text-gray-700 font-mono">
+                        <td className="px-2 py-1.5 text-xs text-right text-foreground font-mono">
                           {hoursValue}
                         </td>
                         <td className="px-2 py-1.5 text-xs text-right">
                           {showCalculation && hasValue ? (
                             <span
-                              className="inline-flex items-center gap-0.5 text-gray-600 cursor-help"
+                              className="inline-flex items-center gap-0.5 text-muted-foreground cursor-help"
                               title={`Formula: ${hoursValue} hrs × ₱${ratePerHour.toFixed(
                                 2
                               )}/hr × ${rateDisplay} = ${formatCurrency(
@@ -1233,7 +1233,7 @@ function PayslipDetailedBreakdownComponent({
                               )}`}
                             >
                               <span className="font-mono">{hoursValue}</span>
-                              <span className="text-gray-400">×</span>
+                              <span className="text-muted-foreground/70">×</span>
                               <span className="font-semibold text-primary-600">
                                 {typeof rate === "number" && rate >= 1
                                   ? `${rateDisplay}x`
@@ -1241,14 +1241,14 @@ function PayslipDetailedBreakdownComponent({
                               </span>
                             </span>
                           ) : (
-                            <span className="text-gray-500">
+                            <span className="text-muted-foreground">
                               {typeof rate === "number" && rate >= 1
                                 ? `${rateDisplay}x`
                                 : rateDisplay}
                             </span>
                           )}
                         </td>
-                        <td className="px-2 py-1.5 text-xs text-right font-semibold text-gray-900">
+                        <td className="px-2 py-1.5 text-xs text-right font-semibold text-foreground">
                           {formatCurrency(amountValue)}
                         </td>
                       </tr>
@@ -1392,12 +1392,12 @@ function PayslipDetailedBreakdownComponent({
           </div>
 
           {/* Summary: old "Total Earnings" omitted basic row 1 — show premium subtotal + table total vs gross */}
-          <div className="bg-gray-50 border-t border-gray-200 px-2 py-1.5 space-y-1">
+          <div className="bg-muted/60 border-t border-border px-2 py-1.5 space-y-1">
             <div className="flex justify-between items-center gap-2 min-w-0">
-              <span className="text-xs font-medium text-gray-700 min-w-0 shrink">
+              <span className="text-xs font-medium text-foreground min-w-0 shrink">
                 Premium subtotal (OT, holidays, ND — excl. row 1):
               </span>
-              <span className="text-xs font-semibold text-gray-900 shrink-0 tabular-nums text-right">
+              <span className="text-xs font-semibold text-foreground shrink-0 tabular-nums text-right">
                 {formatCurrency(
                   Number.isFinite(premiumPaySubtotalExcludingBasic)
                     ? premiumPaySubtotalExcludingBasic
@@ -1406,7 +1406,7 @@ function PayslipDetailedBreakdownComponent({
               </span>
             </div>
             <div className="flex justify-between items-center gap-2 min-w-0">
-              <span className="text-xs font-medium text-gray-700 min-w-0 shrink">
+              <span className="text-xs font-medium text-foreground min-w-0 shrink">
                 Total (basic + table above
                 {otherPayAllowancesTotal >= 0.01
                   ? ", excl. Other Pay below"
@@ -1422,11 +1422,11 @@ function PayslipDetailedBreakdownComponent({
               </span>
             </div>
             {otherPayAllowancesTotal >= 0.01 && (
-              <div className="flex justify-between items-center gap-2 min-w-0 border-t border-gray-200 pt-1">
-                <span className="text-xs font-medium text-gray-700 min-w-0 shrink">
+              <div className="flex justify-between items-center gap-2 min-w-0 border-t border-border pt-1">
+                <span className="text-xs font-medium text-foreground min-w-0 shrink">
                   Other pay (allowances below):
                 </span>
-                <span className="text-xs font-semibold text-gray-900 shrink-0 tabular-nums text-right">
+                <span className="text-xs font-semibold text-foreground shrink-0 tabular-nums text-right">
                   {formatCurrency(
                     Number.isFinite(otherPayAllowancesTotal)
                       ? otherPayAllowancesTotal
@@ -1437,7 +1437,7 @@ function PayslipDetailedBreakdownComponent({
             )}
             {otherPayAllowancesTotal >= 0.01 && (
               <div className="flex justify-between items-center gap-2 min-w-0">
-                <span className="text-xs font-semibold text-gray-800 shrink">Gross pay:</span>
+                <span className="text-xs font-semibold text-foreground shrink">Gross pay:</span>
                 <span className="text-sm font-bold text-primary-700 shrink-0 tabular-nums text-right">
                   {formatCurrency(
                     Number.isFinite(totalGrossPay) ? totalGrossPay : 0
@@ -1471,26 +1471,26 @@ function PayslipDetailedBreakdownComponent({
       })() && (
         <div className="mt-3">
           <div className="flex items-center gap-2 mb-2">
-            <h4 className="text-sm font-semibold text-gray-800">Other Pay</h4>
-            <span className="text-xs text-gray-500 italic">
+            <h4 className="text-sm font-semibold text-foreground">Other Pay</h4>
+            <span className="text-xs text-muted-foreground italic">
               (Holiday / rest day work allowances)
             </span>
           </div>
-          <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+          <div className="bg-white rounded-lg border border-border overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="bg-gray-50 border-b border-gray-200">
-                    <th className="px-2 py-1.5 text-left text-xs font-semibold text-gray-700">
+                  <tr className="bg-muted/60 border-b border-border">
+                    <th className="px-2 py-1.5 text-left text-xs font-semibold text-foreground">
                       Component
                     </th>
-                    <th className="px-2 py-1.5 text-right text-xs font-semibold text-gray-700">
+                    <th className="px-2 py-1.5 text-right text-xs font-semibold text-foreground">
                       #Hours
                     </th>
-                    <th className="px-2 py-1.5 text-right text-xs font-semibold text-gray-700">
+                    <th className="px-2 py-1.5 text-right text-xs font-semibold text-foreground">
                       Rate
                     </th>
-                    <th className="px-2 py-1.5 text-right text-xs font-semibold text-gray-700">
+                    <th className="px-2 py-1.5 text-right text-xs font-semibold text-foreground">
                       Amount
                     </th>
                   </tr>
@@ -1514,20 +1514,20 @@ function PayslipDetailedBreakdownComponent({
                         <tr
                           className={`transition-colors ${
                             hasValue
-                              ? "bg-white hover:bg-gray-50"
-                              : "bg-gray-50/50 opacity-60"
+                              ? "bg-white hover:bg-muted/60"
+                              : "bg-muted/60 opacity-60"
                           }`}
                         >
-                          <td className="px-2 py-1.5 text-xs font-medium text-gray-900">
+                          <td className="px-2 py-1.5 text-xs font-medium text-foreground">
                             {label}
                           </td>
-                          <td className="px-2 py-1.5 text-xs text-right text-gray-700 font-mono">
+                          <td className="px-2 py-1.5 text-xs text-right text-foreground font-mono">
                             {hoursValue}
                           </td>
                           <td className="px-2 py-1.5 text-xs text-right">
                             {showCalculation && hasValue ? (
                               <span
-                                className="inline-flex items-center gap-0.5 text-gray-600 cursor-help"
+                                className="inline-flex items-center gap-0.5 text-muted-foreground cursor-help"
                                 title={`Formula: ${hoursValue} hrs × ₱${ratePerHour.toFixed(
                                   2
                                 )}/hr × ${rateDisplay} = ${formatCurrency(
@@ -1535,7 +1535,7 @@ function PayslipDetailedBreakdownComponent({
                                 )}`}
                               >
                                 <span className="font-mono">{hoursValue}</span>
-                                <span className="text-gray-400">×</span>
+                                <span className="text-muted-foreground/70">×</span>
                                 <span className="font-semibold text-primary-600">
                                   {typeof rate === "number" && rate >= 1
                                     ? `${rateDisplay}x`
@@ -1543,14 +1543,14 @@ function PayslipDetailedBreakdownComponent({
                                 </span>
                               </span>
                             ) : (
-                              <span className="text-gray-500">
+                              <span className="text-muted-foreground">
                                 {typeof rate === "number" && rate >= 1
                                   ? `${rateDisplay}x`
                                   : rateDisplay}
                               </span>
                             )}
                           </td>
-                          <td className="px-2 py-1.5 text-xs text-right font-semibold text-gray-900">
+                          <td className="px-2 py-1.5 text-xs text-right font-semibold text-foreground">
                             {formatCurrency(amountValue)}
                           </td>
                         </tr>
@@ -1608,9 +1608,9 @@ function PayslipDetailedBreakdownComponent({
               </table>
             </div>
             {/* Summary Footer */}
-            <div className="bg-gray-50 border-t border-gray-200 px-2 py-1.5">
+            <div className="bg-muted/60 border-t border-border px-2 py-1.5">
               <div className="flex justify-between items-center">
-                <span className="text-xs font-medium text-gray-700">
+                <span className="text-xs font-medium text-foreground">
                   Total Other Pay:
                 </span>
                 <span className="text-sm font-bold text-primary-700">

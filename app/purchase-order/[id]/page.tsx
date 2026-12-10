@@ -98,7 +98,7 @@ export default function PurchaseOrderDetailPage() {
     setActing(false);
   };
 
-  if (permissionsLoading || loading) return <DashboardLayout><div className="animate-pulse h-8 w-48 bg-slate-200 rounded" /></DashboardLayout>;
+  if (permissionsLoading || loading) return <DashboardLayout><div className="animate-pulse h-8 w-48 bg-muted rounded" /></DashboardLayout>;
   if (!canReadPurchaseOrders) return (
     <DashboardLayout>
       <div className="space-y-4">

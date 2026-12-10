@@ -7,7 +7,7 @@ import { bustCache } from "@/lib/cache-client";
 import { formatTinWithDashes, stripTinDigits } from "@/lib/tin-format";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { PageSubtitle } from "@/components/ui/typography";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -35,6 +35,8 @@ import {
   dbPageHeaderRow,
   dbPageWrapper,
   dbTableShell,
+  dbPageHeaderRule,
+  dbPageTitle,
 } from "@/lib/dashboard-ui";
 import { DbDesktopBlock, DbMobileBlock } from "@/components/dashboard/DashboardViewport";
 import { DashboardMobileField } from "@/components/dashboard/DashboardMobileField";
@@ -56,6 +58,7 @@ import {
   partitionVendorContactDisplay,
   recordMatchesContactSearch,
 } from "@/lib/vendor-contacts";
+import { askConfirm } from "@/components/ui/confirm-dialog";
 
 type VendorDirectoryPageProps = {
   vendorType: VendorType;
@@ -129,7 +132,7 @@ export function VendorDirectoryPage({ vendorType }: VendorDirectoryPageProps) {
   };
 
   const handleDelete = async (record: VendorRecord) => {
-    if (!confirm(`Are you sure you want to delete ${record.name}?`)) return;
+    if (!(await askConfirm({ title: `Delete ${record.name}?`, description: "This can't be undone.", confirmLabel: "Delete", destructive: true }))) return;
 
     try {
       const { error } = await supabase.from("vendors").delete().eq("id", record.id);
@@ -164,10 +167,9 @@ export function VendorDirectoryPage({ vendorType }: VendorDirectoryPageProps) {
   return (
     <DashboardLayout>
       <div className={cn("min-w-0 w-full", dbPageWrapper)}>
-        <div className={dbPageHeaderRow}>
+        <div className={cn(dbPageHeaderRow, dbPageHeaderRule)}>
           <div className="min-w-0">
-            <h1 className="text-2xl font-semibold">{config.title}</h1>
-            <PageSubtitle>{config.subtitle}</PageSubtitle>
+            <h1 className={dbPageTitle}>{config.title}</h1>
           </div>
           <div className={dbHeaderActions}>
             {canCreateVendors ? (
@@ -334,12 +336,13 @@ export function VendorDirectoryPage({ vendorType }: VendorDirectoryPageProps) {
                           </TableCell>
                           {canManageVendors ? (
                           <TableCell>
-                            <div className="flex gap-2">
+                            <div className="row-actions flex gap-2">
                               {canUpdateVendors ? (
                               <Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => handleOpenDialog(record)}
+                                aria-label={`Edit ${record.name}`}
                               >
                                 <Pencil className="h-4 w-4" />
                               </Button>
@@ -349,6 +352,7 @@ export function VendorDirectoryPage({ vendorType }: VendorDirectoryPageProps) {
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => handleDelete(record)}
+                                aria-label={`Delete ${record.name}`}
                               >
                                 <Trash2 className="h-4 w-4 text-destructive" />
                               </Button>

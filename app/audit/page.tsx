@@ -98,13 +98,13 @@ function AuditChangesDisplay({
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <div className="flex items-center gap-1">
-                    <span className="text-xs text-red-600 line-through">
+                    <span className="text-xs text-destructive line-through">
                       {formattedOld}
                     </span>
                   </div>
                   <span className="text-xs text-muted-foreground">→</span>
                   <div className="flex items-center gap-1">
-                    <span className="text-xs font-semibold text-green-600">
+                    <span className="text-xs font-semibold text-success">
                       {formattedNew}
                     </span>
                   </div>
@@ -451,7 +451,6 @@ export default function AuditDashboardPage() {
       <div className={cn("w-full", dbPageWrapper)}>
         <DashboardPageHeader
           title="Audit dashboard"
-          description="Comprehensive audit trail and employee first login tracking."
         />
         {/* Tabs */}
         <HStack gap="2">

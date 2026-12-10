@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { verifyAdminOrHrAccess } from "@/lib/api-helpers";
 import XLSX from "xlsx-js-style";
+import { BRAND, brandArgb } from "@/lib/brand";
 import { buildPayrollRunTemplateTable } from "@/lib/payroll-export/build-payroll-run-template";
 import { fetchHolidaysRange } from "@/lib/holidays/fetchHolidays";
 export { dynamic } from "@/lib/api-route-segment";
@@ -22,17 +23,17 @@ function styleRgb(rgb: string) {
 
 const styles = {
   title: {
-    font: { bold: true, sz: 14 },
+    font: { bold: true, sz: 14, color: { rgb: brandArgb("navy") } },
     alignment: { horizontal: "center", vertical: "center" },
   } as XLSX.CellStyle,
   subtitle: {
-    font: { bold: true, sz: 12 },
+    font: { bold: true, sz: 12, color: { rgb: brandArgb("blue") } },
     alignment: { horizontal: "center", vertical: "center" },
   } as XLSX.CellStyle,
   header: {
-    font: { bold: true, sz: 10 },
+    font: { bold: true, sz: 10, color: { rgb: brandArgb("navy") } },
     alignment: { horizontal: "center", vertical: "center", wrapText: true },
-    fill: { fgColor: styleRgb("FFEFEFEF") },
+    fill: { fgColor: { rgb: brandArgb("blueTint") } },
     border: {
       top: { style: "thin", color: styleRgb("FFBDBDBD") },
       left: { style: "thin", color: styleRgb("FFBDBDBD") },
@@ -56,7 +57,7 @@ const styles = {
   } as XLSX.CellStyle,
   earningsFill: { fill: { fgColor: styleRgb("FFEAF6EA") } } as XLSX.CellStyle,
   deductionsFill: { fill: { fgColor: styleRgb("FFFFEAEA") } } as XLSX.CellStyle,
-  netFill: { fill: { fgColor: styleRgb("FFEAF1FF") } } as XLSX.CellStyle,
+  netFill: { fill: { fgColor: { rgb: brandArgb("goldTint") } } } as XLSX.CellStyle,
 };
 
 export async function POST(req: NextRequest) {
@@ -116,7 +117,7 @@ export async function POST(req: NextRequest) {
       run: {
         cutoff_start: cutoffStart,
         cutoff_end: cutoffEnd,
-        company_name: String((run as any)?.companies?.name || "ADD-BELL TECHNICAL SERVICES INC."),
+        company_name: BRAND.legalNameUpper,
       },
       holidays: holidaysNormalized.map((h) => ({
         holiday_date: h.date,

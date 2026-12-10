@@ -181,8 +181,8 @@ export default function EmployeeInfoPage() {
       />
       <CardSection>
         {errorMessage && (
-          <div className="mb-4 rounded-lg border border-yellow-200 bg-yellow-50 px-4 py-3">
-            <BodySmall className="text-yellow-800">{errorMessage}</BodySmall>
+          <div className="mb-4 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3">
+            <BodySmall className="text-foreground">{errorMessage}</BodySmall>
           </div>
         )}
         <VStack gap="6" align="center" className="mb-6">

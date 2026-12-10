@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import * as XLSX from "xlsx";
+import * as XLSX from "xlsx-js-style";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { useUserRole } from "@/lib/hooks/useUserRole";
@@ -33,6 +33,7 @@ import {
   debitMemoWorkbook,
   type DebitMemo,
 } from "@/lib/debit-memos";
+import { askText } from "@/components/ui/confirm-dialog";
 
 const manilaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
 
@@ -227,7 +228,7 @@ export default function DebitMemosPage() {
             <ul className="space-y-1 text-sm text-muted-foreground">
               {selected.prepared_at && <li>Prepared by {who(selected.prepared_by)} on {selected.prepared_at.slice(0, 10)}</li>}
               {selected.return_reason && selected.status === "queued" && (
-                <li className="text-amber-800">Returned: {selected.return_reason}</li>
+                <li className="text-foreground">Returned: {selected.return_reason}</li>
               )}
               {selected.approved_at && <li>Approved by {who(selected.approved_by)} on {selected.approved_at.slice(0, 10)}</li>}
               {selected.file_name && (
@@ -264,9 +265,9 @@ export default function DebitMemosPage() {
                 <Button
                   variant="outline"
                   disabled={busy}
-                  onClick={() => {
-                    const reason = window.prompt("Why are you returning this debit memo?");
-                    if (reason?.trim()) void update(selected, { status: "queued", return_reason: reason.trim() }, "Returned to HR.");
+                  onClick={async () => {
+                    const reason = await askText({ title: "Return this debit memo?", label: "Reason (HR will see this)", confirmLabel: "Return" });
+                    if (reason) void update(selected, { status: "queued", return_reason: reason }, "Returned to HR.");
                   }}
                 >
                   Return
@@ -276,9 +277,9 @@ export default function DebitMemosPage() {
                 <Button
                   variant="outline"
                   disabled={busy}
-                  onClick={() => {
-                    const reason = window.prompt("Why are you voiding this debit memo? It can't be undone.");
-                    if (reason?.trim()) void update(selected, { status: "void", void_reason: reason.trim() }, "Debit memo voided.");
+                  onClick={async () => {
+                    const reason = await askText({ title: "Void this debit memo?", description: "This can't be undone.", label: "Reason", confirmLabel: "Void", destructive: true });
+                    if (reason) void update(selected, { status: "void", void_reason: reason }, "Debit memo voided.");
                   }}
                 >
                   Void

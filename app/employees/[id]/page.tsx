@@ -391,7 +391,7 @@ export default function EmployeeDetailPage() {
   if (loading) {
     return (
       <DashboardLayout>
-        <div className="animate-pulse h-8 w-48 bg-slate-200 rounded" />
+        <div className="animate-pulse h-8 w-48 bg-muted rounded" />
       </DashboardLayout>
     );
   }
@@ -484,15 +484,15 @@ export default function EmployeeDetailPage() {
           const isExpiringSoon = daysUntil >= 0 && daysUntil <= 30;
           if (!isExpired && !isExpiringSoon) return null;
           return (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 flex items-start gap-3">
-              <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="rounded-lg border border-warning/30 bg-warning/10 p-4 flex items-start gap-3">
+              <AlertTriangle className="h-5 w-5 text-warning shrink-0 mt-0.5" />
               <div>
-                <p className="font-medium text-amber-900">
+                <p className="font-medium text-foreground">
                   {isExpired
                     ? "NBI Clearance has expired"
                     : "NBI Clearance expiring soon"}
                 </p>
-                <p className="text-sm text-amber-800 mt-1">
+                <p className="text-sm text-foreground mt-1">
                   Expiration date: {format(nbiDate, "MMM d, yyyy")}
                   {isExpired && " — please update to avoid assignment issues."}
                   {isExpiringSoon && !isExpired && ` — ${daysUntil} days remaining.`}
@@ -1233,11 +1233,11 @@ export default function EmployeeDetailPage() {
                   </div>
 
                   {portalTempPassword && (
-                    <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
-                      <p className="text-sm font-medium text-emerald-900">
+                    <div className="rounded-lg border border-success/30 bg-success/10 p-4">
+                      <p className="text-sm font-medium text-success">
                         Temporary employee portal password
                       </p>
-                      <p className="mt-2 font-mono text-emerald-900">{portalTempPassword}</p>
+                      <p className="mt-2 font-mono text-success">{portalTempPassword}</p>
                     </div>
                   )}
                 </CardContent>

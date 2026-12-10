@@ -16,10 +16,10 @@ interface BadgeProps extends Omit<ShadBadgeProps, "variant"> {
 }
 
 const variantClassMap: Record<LegacyVariant, string> = {
-  success: "bg-emerald-50 text-emerald-700 border border-emerald-200",
-  warning: "bg-amber-50 text-amber-800 border border-amber-200",
+  success: "bg-success/10 text-success border border-success/30",
+  warning: "bg-warning/10 text-foreground border border-warning/30",
   danger: "bg-destructive/10 text-destructive border border-destructive/20",
-  info: "bg-blue-50 text-blue-700 border border-blue-200",
+  info: "bg-info/10 text-info border border-info/30",
   default: "bg-muted text-muted-foreground border border-border",
 };
 

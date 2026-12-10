@@ -977,7 +977,7 @@ export function FundRequestApprovalDetail({
   };
 
   if (loading || profileLoading)
-    return <div className="animate-pulse h-8 w-48 bg-slate-200 rounded" />;
+    return <div className="animate-pulse h-8 w-48 bg-muted rounded" />;
   if (!request) {
     return (
       <div className="space-y-4">
@@ -1082,7 +1082,7 @@ export function FundRequestApprovalDetail({
           </FundRequestCorrectionMark>
 
             {projectInfo && showProjectReferenceFields && (
-              <div className="rounded-lg border bg-blue-50 dark:bg-blue-950/20 p-4">
+              <div className="rounded-lg border bg-info/10 dark:bg-info/20 p-4">
                 <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">Linked Project — Budget Context</h4>
                 <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                   <div>
@@ -1282,7 +1282,7 @@ export function FundRequestApprovalDetail({
               />
             ) : null}
             {returnedToPurchasing && (request.return_reason || request.rejection_reason) ? (
-              <div className="rounded-lg border border-amber-300/60 bg-amber-50 p-3">
+              <div className="rounded-lg border border-warning/40 bg-warning/10 p-3">
                 <FundRequestField
                   label="Returned by upper management"
                   value={request.return_reason || request.rejection_reason || ""}
@@ -1387,7 +1387,7 @@ export function FundRequestApprovalDetail({
                     </p>
                   ) : null}
                   {approveBlockedBySubcontractorPoAmount ? (
-                    <p className="mt-2 text-sm text-amber-900">
+                    <p className="mt-2 text-sm text-foreground">
                       Enter the Subcontractor P.O. Amount above before you can approve
                       this subcontractor payment request.
                     </p>

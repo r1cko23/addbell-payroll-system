@@ -37,6 +37,7 @@ import {
   type UserPermissions,
   type ModulePermissions,
 } from "@/lib/hooks/usePermissions";
+import { askConfirm } from "@/components/ui/confirm-dialog";
 
 interface User {
   id: string;
@@ -259,7 +260,7 @@ export function PermissionsManager({ users, onPermissionsUpdate }: PermissionsMa
       {/* User Permissions List */}
       <div className="overflow-x-auto">
         <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
+          <thead className="bg-muted/60">
             <tr>
               <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase">
                 User
@@ -305,7 +306,7 @@ export function PermissionsManager({ users, onPermissionsUpdate }: PermissionsMa
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <HStack gap="2" align="center">
-                        <div className="w-24 h-2 bg-gray-200 rounded-full overflow-hidden">
+                        <div className="w-24 h-2 bg-muted rounded-full overflow-hidden">
                           <div
                             className="h-full bg-primary rounded-full transition-all"
                             style={{ width: `${(summary.enabled / summary.total) * 100}%` }}
@@ -318,7 +319,7 @@ export function PermissionsManager({ users, onPermissionsUpdate }: PermissionsMa
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       {hasCustom ? (
-                        <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">
+                        <Badge variant="outline" className="bg-warning/10 text-foreground border-warning/30">
                           Custom
                         </Badge>
                       ) : (
@@ -352,12 +353,13 @@ export function PermissionsManager({ users, onPermissionsUpdate }: PermissionsMa
         onOpenChange={(open) => {
           if (!open && hasChanges) {
             // Confirm before closing with unsaved changes
-            if (window.confirm("You have unsaved changes. Are you sure you want to close?")) {
+            void askConfirm({ title: "Discard unsaved changes?", confirmLabel: "Discard", destructive: true }).then((ok) => {
+              if (!ok) return;
               setShowModal(false);
               setSelectedUser(null);
               setEditingPermissions(null);
               setHasChanges(false);
-            }
+            });
           } else {
             setShowModal(open);
             if (!open) {
@@ -418,7 +420,7 @@ export function PermissionsManager({ users, onPermissionsUpdate }: PermissionsMa
                   </HStack>
                 </HStack>
                 {hasChanges && (
-                  <Badge variant="outline" className="bg-yellow-50 text-yellow-700">
+                  <Badge variant="outline" className="bg-warning/10 text-foreground">
                     Unsaved changes
                   </Badge>
                 )}
@@ -599,9 +601,7 @@ export function PermissionsManager({ users, onPermissionsUpdate }: PermissionsMa
               variant="outline"
               onClick={() => {
                 if (hasChanges) {
-                  if (window.confirm("You have unsaved changes. Are you sure you want to close?")) {
-                    setShowModal(false);
-                  }
+                  void askConfirm({ title: "Discard unsaved changes?", confirmLabel: "Discard", destructive: true }).then((ok) => ok && setShowModal(false));
                 } else {
                   setShowModal(false);
                 }

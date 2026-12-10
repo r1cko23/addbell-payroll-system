@@ -89,7 +89,7 @@ function PayeeCheckAmountWords({
   return (
     <p
       className={cn(
-        "whitespace-nowrap text-sm font-bold leading-snug text-emerald-950",
+        "whitespace-nowrap text-sm font-bold leading-snug text-success",
         align === "right" ? "text-right" : "text-left"
       )}
     >
@@ -390,16 +390,16 @@ export function FundRequestClientGroupedInbox({
 
   return (
     <Card className="overflow-hidden border-border/80">
-      <div className="flex flex-col gap-2 border-b border-amber-300 bg-amber-50 px-4 py-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-2 border-b border-warning/40 bg-warning/10 px-4 py-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <Caption className="uppercase tracking-wide text-amber-900/80">
+          <Caption className="uppercase tracking-wide text-foreground">
             Total amount to pay
           </Caption>
-          <p className="text-xl font-bold text-amber-950 sm:text-2xl">
+          <p className="text-xl font-bold text-foreground sm:text-2xl">
             {formatPhp(grandTotal)}
           </p>
         </div>
-        <BodySmall className="shrink-0 text-amber-900/80">
+        <BodySmall className="shrink-0 text-foreground">
           {rows.length} request{rows.length === 1 ? "" : "s"} · {groups.length} payee
           {groups.length === 1 ? "" : "s"}
         </BodySmall>
@@ -415,25 +415,25 @@ export function FundRequestClientGroupedInbox({
                     <tr aria-hidden>
                       <td
                         colSpan={4}
-                        className="h-0 border-t-4 border-double border-emerald-700/50 bg-muted/25 p-0"
+                        className="h-0 border-t-4 border-double border-success bg-muted/25 p-0"
                       />
                     </tr>
                   ) : null}
 
-                  <tr className="border-y-2 border-emerald-700/70 bg-emerald-50/90">
+                  <tr className="border-y-2 border-success bg-success/10">
                     <td
                       colSpan={3}
-                      className="border-l-4 border-emerald-700 px-4 py-3 text-sm font-bold uppercase tracking-wide text-emerald-950 align-top"
+                      className="border-l-4 border-success px-4 py-3 text-sm font-bold uppercase tracking-wide text-success align-top"
                     >
                       {group.clientName}
-                      <span className="ml-2 text-xs font-semibold normal-case text-emerald-800/70">
+                      <span className="ml-2 text-xs font-semibold normal-case text-success">
                         ({group.requests.length} payable
                         {group.requests.length === 1 ? "" : "s"})
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right align-top">
                       <div className="ml-auto flex w-max max-w-none flex-col items-end gap-1">
-                        <p className="text-sm font-bold text-emerald-950">
+                        <p className="text-sm font-bold text-success">
                           {formatPhp(group.subtotalNet)}
                         </p>
                         <PayeeCheckAmountWords
@@ -539,7 +539,7 @@ export function FundRequestClientGroupedInbox({
                           </tr>
                         ) : null}
 
-                        <tr className="bg-emerald-50/70">
+                        <tr className="bg-success/10">
                           <td />
                           <td className="px-3 py-1.5 pl-8 font-medium" colSpan={2}>
                             Amount to pay
@@ -553,7 +553,7 @@ export function FundRequestClientGroupedInbox({
                           className={cn(
                             "bg-background",
                             isLastInGroup
-                              ? "border-b-2 border-emerald-700/40"
+                              ? "border-b-2 border-success"
                               : "border-b border-border/50"
                           )}
                         >
@@ -592,21 +592,21 @@ export function FundRequestClientGroupedInbox({
               key={group.key}
               className={cn(
                 "space-y-3",
-                groupIndex > 0 && "border-t-4 border-double border-emerald-700/50 pt-4"
+                groupIndex > 0 && "border-t-4 border-double border-success pt-4"
               )}
             >
-              <div className="rounded-lg border-2 border-emerald-700/70 bg-emerald-50/90 px-4 py-3">
-                <p className="text-sm font-bold uppercase tracking-wide text-emerald-950">
+              <div className="rounded-lg border-2 border-success bg-success/10 px-4 py-3">
+                <p className="text-sm font-bold uppercase tracking-wide text-success">
                   {group.clientName}
                 </p>
                 <div className="mt-2 flex items-start justify-between gap-3">
-                  <BodySmall className="text-emerald-800/80">
+                  <BodySmall className="text-success">
                     {group.requests.length} payable
                     {group.requests.length === 1 ? "" : "s"}
                   </BodySmall>
                   <div className="min-w-0 max-w-[70%] overflow-x-auto text-right">
                     <div className="ml-auto flex w-max max-w-none flex-col items-end gap-1">
-                      <p className="text-sm font-bold text-emerald-950">
+                      <p className="text-sm font-bold text-success">
                         {formatPhp(group.subtotalNet)}
                       </p>
                       <PayeeCheckAmountWords

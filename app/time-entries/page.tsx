@@ -7,17 +7,20 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 import { useSessionLoader } from "@/lib/hooks/useSessionLoader";
 import { bustCache } from "@/lib/cache-client";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription } from "@/components/ui/card";
 import { CardSection } from "@/components/ui/card-section";
-import { H1, BodySmall, Caption, KpiValue, PageSubtitle } from "@/components/ui/typography";
+import { BodySmall, Caption, KpiValue } from "@/components/ui/typography";
 import { DbDesktopBlock, DbMobileBlock } from "@/components/dashboard/DashboardViewport";
-import { dbDialogContent, dbDialogFooter, dbHeaderActions, dbHeaderButton, dbPageWrapper } from "@/lib/dashboard-ui";
+import {
+  dbDialogContent,
+  dbDialogFooter,
+  dbHeaderActions,
+  dbHeaderButton,
+  dbPageWrapper,
+  dbPageHeaderRow,
+  dbPageHeaderRule,
+  dbPageTitle,
+} from "@/lib/dashboard-ui";
 import { cn } from "@/lib/utils";
 import { HStack, VStack } from "@/components/ui/stack";
 import { Icon, IconSizes } from "@/components/ui/phosphor-icon";
@@ -66,6 +69,7 @@ import { creditOvertimeHours } from "@/utils/overtime";
 import { fetchSessionsInRange, getDateInManilaDefault } from "@/lib/timeEntries";
 import { syntheticClockOutFromApprovedOt, normalizeApprovedFtlClockPair, resolveClockTimesWithApprovedFtl } from "@/lib/ftl-ot-synthesis";
 import { ManualPunchDialog } from "@/components/time-entries/ManualPunchDialog";
+import { askConfirm } from "@/components/ui/confirm-dialog";
 
 interface TimeEntry {
   id: string;
@@ -973,7 +977,7 @@ export default function TimeEntriesPage() {
       toast.error("Only HR can delete time entries");
       return;
     }
-    if (!confirm("Are you sure you want to delete this time entry? This action cannot be undone.")) {
+    if (!(await askConfirm({ title: "Delete this time entry?", description: "This can't be undone.", confirmLabel: "Delete", destructive: true }))) {
       return;
     }
     const entry = entries.find((e) => e.id === entryId) as (TimeEntry & { out_punch_id?: string | null }) | undefined;
@@ -1340,11 +1344,8 @@ export default function TimeEntriesPage() {
   return (
     <DashboardLayout>
       <div className={cn("w-full max-w-full min-w-0", dbPageWrapper)}>
-        <div className="flex w-full flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <VStack gap="2" align="start">
-            <H1>Time entries</H1>
-            <PageSubtitle>View punches and export logs.</PageSubtitle>
-          </VStack>
+        <div className={cn(dbPageHeaderRow, dbPageHeaderRule)}>
+          <h1 className={dbPageTitle}>Time entries</h1>
           <div className={dbHeaderActions}>
             {/* Admin-only: Add Time Entry for any employee */}
             {isManagement && (
@@ -1671,15 +1672,8 @@ export default function TimeEntriesPage() {
                                           size="sm"
                                           variant="ghost"
                                           className="h-8 w-8 p-0 text-destructive"
-                                          onClick={() => {
-                                            if (
-                                              confirm(
-                                                "Are you sure you want to delete this time entry? This action cannot be undone."
-                                              )
-                                            ) {
-                                              handleDelete(entry.id);
-                                            }
-                                          }}
+                                          onClick={() => void handleDelete(entry.id)}
+                                          aria-label="Delete time entry"
                                         >
                                           <Icon name="Trash" size={IconSizes.sm} />
                                         </Button>
@@ -1938,11 +1932,8 @@ export default function TimeEntriesPage() {
                                         <Button
                                           size="sm"
                                           variant="ghost"
-                                          onClick={() => {
-                                            if (confirm("Are you sure you want to delete this time entry? This action cannot be undone.")) {
-                                              handleDelete(entry.id);
-                                            }
-                                          }}
+                                          onClick={() => void handleDelete(entry.id)}
+                                          aria-label="Delete time entry"
                                           className="text-destructive hover:text-destructive/85"
                                         >
                                           <Icon name="Trash" size={IconSizes.sm} />

@@ -54,6 +54,10 @@ export const dbPageStack = dbPageWrapper;
 export const dbPageHeaderRow =
   "flex w-full flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4 md:gap-6";
 
+/** Page title (h1) and the hairline under the header row, shared with DashboardPageHeader. */
+export const dbPageTitle = "text-xl font-semibold tracking-tight text-foreground sm:text-2xl lg:text-3xl";
+export const dbPageHeaderRule = "border-b border-border/70 pb-2.5 sm:pb-4 lg:pb-6";
+
 /** Header action row: full-width grid on mobile, inline on sm+ */
 export const dbHeaderActions =
   "grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0 sm:flex-wrap sm:justify-end sm:gap-2";

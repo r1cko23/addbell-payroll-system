@@ -6,7 +6,8 @@
  * the file. The database enforces all of this (debit_memos_guard); these gates only drive the UI.
  */
 
-import * as XLSX from "xlsx";
+import * as XLSX from "xlsx-js-style";
+import { BRAND, BRAND_XLSX_STYLES } from "@/lib/brand";
 import { buildBdoAtmCreditTxt, type BdoAtmCreditResult } from "@/lib/bdo-atm-credit-file";
 
 export type DebitMemoStatus = "queued" | "prepared" | "approved" | "awaiting_ref" | "confirmed" | "void";
@@ -83,13 +84,20 @@ export function debitMemoBdoFile(
   });
 }
 
+const MONEY = { numFmt: "#,##0.00", alignment: { horizontal: "right" } };
+
+function style(sheet: XLSX.WorkSheet, addr: string, s: Record<string, unknown>) {
+  const cell = sheet[addr];
+  if (cell) cell.s = { ...(cell.s || {}), ...s };
+}
+
 /** Debit memo workbook: SUMMARY (what the company account is debited) and ATM (one row per person). */
 export function debitMemoWorkbook(
   memo: DebitMemo,
   names: { preparedBy?: string | null; approvedBy?: string | null }
 ): XLSX.WorkBook {
   const summary = [
-    ["Add-bell Technical Services, Inc."],
+    [BRAND.legalName],
     ["Debit memo", memo.title],
     [],
     ["BDO ATM credit", memo.record_count, Number(memo.total_amount)],
@@ -108,8 +116,22 @@ export function debitMemoWorkbook(
     ...memo.lines.map((l) => [l.code ?? "", l.name, l.account, Number(l.amount)]),
     ["", "Total", "", Number(memo.total_amount)],
   ];
+  const summarySheet = XLSX.utils.aoa_to_sheet(summary);
+  style(summarySheet, "A1", BRAND_XLSX_STYLES.company);
+  style(summarySheet, "A2", BRAND_XLSX_STYLES.title);
+  style(summarySheet, "B2", BRAND_XLSX_STYLES.title);
+  for (const c of ["A6", "B6", "C6"]) style(summarySheet, c, BRAND_XLSX_STYLES.total);
+  for (const r of [4, 5, 6]) style(summarySheet, `C${r}`, MONEY);
+  summarySheet["!cols"] = [{ wch: 38 }, { wch: 28 }, { wch: 16 }];
+
+  const atmSheet = XLSX.utils.aoa_to_sheet(atm);
+  for (const c of ["A1", "B1", "C1", "D1"]) style(atmSheet, c, BRAND_XLSX_STYLES.header);
+  for (let r = 2; r <= atm.length; r++) style(atmSheet, `D${r}`, MONEY);
+  for (const c of ["B", "D"]) style(atmSheet, `${c}${atm.length}`, BRAND_XLSX_STYLES.total);
+  atmSheet["!cols"] = [{ wch: 14 }, { wch: 34 }, { wch: 20 }, { wch: 14 }];
+
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summary), "SUMMARY");
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(atm), "ATM");
+  XLSX.utils.book_append_sheet(wb, summarySheet, "SUMMARY");
+  XLSX.utils.book_append_sheet(wb, atmSheet, "ATM");
   return wb;
 }

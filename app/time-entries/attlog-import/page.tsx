@@ -33,7 +33,12 @@ import {
 } from "@/components/ui/table";
 import { createClient } from "@/lib/supabase/client";
 import { useUserRole } from "@/lib/hooks/useUserRole";
-import { dbPageWrapper } from "@/lib/dashboard-ui";
+import {
+  dbPageWrapper,
+  dbPageHeaderRow,
+  dbPageHeaderRule,
+  dbPageTitle,
+} from "@/lib/dashboard-ui";
 import { cn } from "@/lib/utils";
 import {
   buildAttlogPreview,
@@ -334,16 +339,13 @@ export default function AttlogImportPage() {
   return (
     <DashboardLayout>
       <div className={cn("w-full", dbPageWrapper)}>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">AttLog import</h1>
-            <p className="text-sm text-muted-foreground">
-              Upload a ZKTeco LX50 `AttLog` file, review the preview, then import it into
-              `time_entries`.
-            </p>
+        <div className={cn(dbPageHeaderRow, dbPageHeaderRule)}>
+          <div className="min-w-0">
+            <h1 className={dbPageTitle}>AttLog import</h1>
+            <p className="text-sm text-muted-foreground">ZKTeco LX50 AttLog file. Preview before importing.</p>
           </div>
           <Button asChild variant="outline">
-            <Link href="/time-entries">Back to Time Entries</Link>
+            <Link href="/time-entries">Back to time entries</Link>
           </Button>
         </div>
 

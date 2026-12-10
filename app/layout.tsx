@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Source_Sans_3 } from "next/font/google";
 import { QueryProvider } from "@/components/providers/QueryProvider";
 import "./globals.css";
+import { ConfirmDialogHost } from "@/components/ui/confirm-dialog";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -40,6 +41,7 @@ export default function RootLayout({
     <html lang="en">
       <body className={`${sourceSans.variable} font-sans antialiased`}>
         <QueryProvider>{children}</QueryProvider>
+        <ConfirmDialogHost />
       </body>
     </html>
   );

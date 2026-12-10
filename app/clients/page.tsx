@@ -6,8 +6,8 @@ import { useClients } from "@/lib/hooks/useClients";
 import { bustCache } from "@/lib/cache-client";
 import { formatTinWithDashes, TIN_PLACEHOLDER } from "@/lib/tin-format";
 import { toast } from "sonner";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { PageSubtitle } from "@/components/ui/typography";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -42,11 +42,24 @@ import { useProfile } from "@/lib/hooks/useProfile";
 import { usePermissions } from "@/lib/hooks/usePermissions";
 import { Plus, Pencil, Trash2, Search } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
-import { dbDialogContent, dbDialogFooter, dbHeaderActions, dbHeaderButton, dbMobileListCard, dbPageHeaderRow, dbPageWrapper, dbTableShell } from "@/lib/dashboard-ui";
+import {
+  dbDialogContent,
+  dbDialogFooter,
+  dbHeaderActions,
+  dbHeaderButton,
+  dbMobileListCard,
+  dbPageHeaderRow,
+  dbPageWrapper,
+  dbTableShell,
+  dbPageHeaderRule,
+  dbPageTitle,
+} from "@/lib/dashboard-ui";
 import { DbDesktopBlock, DbMobileBlock } from "@/components/dashboard/DashboardViewport";
 import { DashboardMobileField } from "@/components/dashboard/DashboardMobileField";
 import { nextClientPoCode } from "@/lib/client-po-code";
 import { cn } from "@/lib/utils";
+import { askConfirm } from "@/components/ui/confirm-dialog";
+import { DashboardTablePagination, paginateItems } from "@/components/dashboard/DashboardTablePagination";
 
 interface Client {
   id: string;
@@ -76,6 +89,8 @@ export default function ClientsPage() {
   } = useClients();
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  useEffect(() => setPage(1), [searchTerm, statusFilter]);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
 
@@ -189,7 +204,7 @@ export default function ClientsPage() {
   };
 
   const handleDelete = async (client: Client) => {
-    if (!confirm(`Are you sure you want to delete ${client.name}?`)) {
+    if (!(await askConfirm({ title: `Delete ${client.name}?`, description: "This can't be undone.", confirmLabel: "Delete", destructive: true }))) {
       return;
     }
 
@@ -224,6 +239,8 @@ export default function ClientsPage() {
     );
   });
 
+  const { pageItems: pagedClients, pageCount, safePage } = paginateItems(filteredClients, page);
+
   const canCreateClients = canCreate("clients");
   const canUpdateClients = canUpdate("clients");
   const canDeleteClients = canDelete("clients");
@@ -233,7 +250,7 @@ export default function ClientsPage() {
   if (profileLoading) {
     return (
       <DashboardLayout>
-        <div className="animate-pulse h-8 w-48 bg-slate-200 rounded" />
+        <div className="animate-pulse h-8 w-48 bg-muted rounded" />
       </DashboardLayout>
     );
   }
@@ -241,12 +258,9 @@ export default function ClientsPage() {
   return (
     <DashboardLayout>
       <div className={cn("min-w-0 w-full", dbPageWrapper)}>
-      <div className={dbPageHeaderRow}>
+      <div className={cn(dbPageHeaderRow, dbPageHeaderRule)}>
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight">Clients</h1>
-          <PageSubtitle>
-            Manage clients and their information.
-          </PageSubtitle>
+          <h1 className={dbPageTitle}>Clients</h1>
         </div>
         {canCreateClients && (
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
@@ -414,7 +428,7 @@ export default function ClientsPage() {
             <>
               <DbMobileBlock>
                 <div className="space-y-2 p-3">
-                  {filteredClients.map((client) => (
+                  {pagedClients.map((client) => (
                     <div key={client.id} className={dbMobileListCard}>
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
@@ -469,7 +483,7 @@ export default function ClientsPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredClients.map((client) => (
+                    {pagedClients.map((client) => (
                       <TableRow key={client.id}>
                         <TableCell className="font-medium">{client.client_code || "—"}</TableCell>
                         <TableCell>{client.name}</TableCell>
@@ -484,12 +498,13 @@ export default function ClientsPage() {
                         </TableCell>
                         {canManageClients && (
                           <TableCell className="text-right">
-                            <div className="flex justify-end gap-2">
+                            <div className="row-actions flex justify-end gap-2">
                               {canUpdateClients ? (
                               <Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => handleOpenDialog(client)}
+                                aria-label={`Edit ${client.name}`}
                               >
                                 <Pencil className="h-4 w-4" />
                               </Button>
@@ -499,6 +514,7 @@ export default function ClientsPage() {
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => handleDelete(client)}
+                                aria-label={`Delete ${client.name}`}
                               >
                                 <Trash2 className="h-4 w-4" />
                               </Button>
@@ -511,6 +527,12 @@ export default function ClientsPage() {
                   </TableBody>
                 </Table>
               </DbDesktopBlock>
+              <DashboardTablePagination
+                page={safePage}
+                pageCount={pageCount}
+                total={filteredClients.length}
+                onPageChange={setPage}
+              />
             </>
           )}
         </CardContent>

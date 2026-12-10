@@ -696,8 +696,8 @@ export default function OvertimePage() {
               ) : null}
 
               {hoursFromTimeRange > 0 ? (
-                <div className="rounded-md border border-blue-200 bg-blue-50 p-3">
-                  <p className="text-sm font-semibold text-blue-900">
+                <div className="rounded-md border border-info/30 bg-info/10 p-3">
+                  <p className="text-sm font-semibold text-info">
                     Calculated Hours:{" "}
                     <span className="text-lg">{hoursFromTimeRange.toFixed(2)}</span>
                   </p>
@@ -755,7 +755,7 @@ export default function OvertimePage() {
                   <HStack
                     gap="2"
                     align="center"
-                    className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-600"
+                    className="rounded-md border border-success/30 bg-success/10 px-3 py-2 text-sm text-success"
                   >
                     <Icon name="Paperclip" size={IconSizes.sm} />
                     <span className="min-w-0 truncate">{supportingDoc.name}</span>
@@ -903,7 +903,7 @@ export default function OvertimePage() {
                               </div>
                             )}
                             {req.project_manager_approved_at && (
-                              <div className="text-emerald-700">
+                              <div className="text-success">
                                 {formatPHTime(
                                   req.project_manager_approved_at,
                                   "MMM dd, yyyy h:mm a"
@@ -927,7 +927,7 @@ export default function OvertimePage() {
                               <div>{req.final_approval_name}</div>
                             )}
                             {req.approved_at && (
-                              <div className="text-emerald-700">
+                              <div className="text-success">
                                 {formatPHTime(
                                   req.approved_at,
                                   "MMM dd, yyyy h:mm a"

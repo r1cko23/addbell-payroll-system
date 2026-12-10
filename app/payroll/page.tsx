@@ -61,6 +61,7 @@ import { CutoffGuide } from "@/components/payroll/CutoffGuide";
 import { BdoCreditFilePanel } from "@/components/payroll/BdoCreditFilePanel";
 import { MetricCard } from "@/components/ui/metric-card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { askConfirm, askText } from "@/components/ui/confirm-dialog";
 
 interface PayrollRun {
   id: string;
@@ -131,7 +132,7 @@ interface Payslip {
 const statusStyles: Record<string, string> = {
   draft: "border-border bg-muted/70 text-foreground",
   processing: "border-primary/25 bg-primary/10 text-primary",
-  submitted: "border-amber-300 bg-amber-50 text-amber-800",
+  submitted: "border-warning/40 bg-warning/10 text-foreground",
   finalized: "border-primary/25 bg-primary/10 text-primary",
   cancelled: "border-destructive/30 bg-destructive/10 text-destructive",
 };
@@ -642,9 +643,11 @@ export default function PayrollPage() {
       payrollValidation.warning > 0 &&
       !options?.skipWarningsConfirm
     ) {
-      const ok = window.confirm(
-        `${payrollValidation.warning} employee(s) have warnings (pending approvals, absences, etc.). Continue generating?`
-      );
+      const ok = await askConfirm({
+        title: "Build the register anyway?",
+        description: `${payrollValidation.warning} employee(s) have warnings, like pending approvals or absences.`,
+        confirmLabel: "Build anyway",
+      });
       if (!ok) return;
     }
 
@@ -696,7 +699,14 @@ export default function PayrollPage() {
 
   async function submitRun() {
     if (!selectedRun) return;
-    if (!window.confirm(`Submit this register (${payslips.length} payslips) for approval? You can't rebuild it until the approver returns it.`)) return;
+    if (
+      !(await askConfirm({
+        title: "Submit for approval?",
+        description: `${payslips.length} payslips. You can't rebuild it until the approver returns it.`,
+        confirmLabel: "Submit",
+      }))
+    )
+      return;
     setProcessing(true);
     const { error } = await supabase.rpc("submit_payroll_run" as any, { p_run_id: selectedRun.id });
     setProcessing(false);
@@ -712,9 +722,11 @@ export default function PayrollPage() {
     if (!selectedRun) return;
     const net = payslips.reduce((sum, p) => sum + Number(p.net_pay || 0), 0);
     if (
-      !window.confirm(
-        `Approve and post this payroll? ${payslips.length} payslips, net ${formatCurrency(net)}. Posting locks the run and sends it to the debit memo queue.`
-      )
+      !(await askConfirm({
+        title: "Approve and post this payroll?",
+        description: `${payslips.length} payslips, net ${formatCurrency(net)}. Posting locks the run and sends it to the debit memo queue.`,
+        confirmLabel: "Approve and post",
+      }))
     )
       return;
     setProcessing(true);
@@ -730,12 +742,8 @@ export default function PayrollPage() {
 
   async function returnRun() {
     if (!selectedRun) return;
-    const reason = window.prompt("Why are you returning this register? HR will see this.");
-    if (reason === null) return;
-    if (!reason.trim()) {
-      toast.error("Give a reason for returning it.");
-      return;
-    }
+    const reason = await askText({ title: "Return this register to HR?", label: "Reason (HR will see this)", confirmLabel: "Return" });
+    if (!reason) return;
     setProcessing(true);
     const { error } = await supabase.rpc("return_payroll_run" as any, { p_run_id: selectedRun.id, p_reason: reason });
     setProcessing(false);
@@ -1031,14 +1039,14 @@ export default function PayrollPage() {
             </TabsContent>
             <TabsContent value="register" id="payroll-register" className="space-y-4">
           {selectedRun.status === "processing" && selectedRun.return_reason && (
-            <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <div className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-foreground">
               Returned by the approver{selectedRun.returned_at ? ` on ${format(new Date(selectedRun.returned_at), "MMM d, h:mm a")}` : ""}:{" "}
               {selectedRun.return_reason}
             </div>
           )}
           {selectedRun.status === "submitted" && (
-            <HStack justify="between" align="center" className="flex-wrap gap-2 rounded-md border border-amber-300 bg-amber-50 p-3">
-              <span className="text-sm text-amber-900">
+            <HStack justify="between" align="center" className="flex-wrap gap-2 rounded-md border border-warning/40 bg-warning/10 p-3">
+              <span className="text-sm text-foreground">
                 Waiting for approval
                 {selectedRun.submitted_at ? `, submitted ${format(new Date(selectedRun.submitted_at), "MMM d, h:mm a")}` : ""}.
                 {!canApprove && " You can't rebuild it until the approver returns it."}
@@ -1367,7 +1375,6 @@ export default function PayrollPage() {
       <div className={cn("mx-auto w-full max-w-6xl", dbPageWrapper)}>
         <DashboardPageHeader
           title="Payroll"
-          description="Cutoff payroll: hours from time entries, register, and downloads."
           actions={
             (isManagement || isHR) ? (
               <div className={dbHeaderActions}>

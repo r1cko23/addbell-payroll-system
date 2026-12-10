@@ -239,8 +239,8 @@ export function LocationConfirmationModal({
             <div className="flex items-center gap-2">
               {isLoading ? (
                 <>
-                  <SpinnerGap className="h-4 w-4 animate-spin text-blue-600" />
-                  <span className="text-sm text-gray-600">
+                  <SpinnerGap className="h-4 w-4 animate-spin text-info" />
+                  <span className="text-sm text-muted-foreground">
                     Getting location...
                   </span>
                 </>
@@ -248,15 +248,15 @@ export function LocationConfirmationModal({
                 locationStatus.isAllowed ? (
                   <>
                     <CheckCircle
-                      className="h-5 w-5 text-green-600"
+                      className="h-5 w-5 text-success"
                       weight="fill"
                     />
                     <div className="flex flex-col">
-                      <span className="text-sm font-medium text-green-700">
+                      <span className="text-sm font-medium text-success">
                         Location Verified
                       </span>
                       {locationStatus.nearestLocation && (
-                        <span className="text-xs text-gray-500">
+                        <span className="text-xs text-muted-foreground">
                           {locationStatus.nearestLocation}
                           {locationStatus.distance !== null &&
                             ` (${locationStatus.distance}m away)`}
@@ -266,12 +266,12 @@ export function LocationConfirmationModal({
                   </>
                 ) : (
                   <>
-                    <XCircle className="h-5 w-5 text-red-600" />
+                    <XCircle className="h-5 w-5 text-destructive" />
                     <div className="flex flex-col">
-                      <span className="text-sm font-medium text-red-700">
+                      <span className="text-sm font-medium text-destructive">
                         Location Not Allowed
                       </span>
-                      <span className="text-xs text-red-600">
+                      <span className="text-xs text-destructive">
                         {locationStatus.error ||
                           "You must be at an approved location"}
                       </span>
@@ -280,8 +280,8 @@ export function LocationConfirmationModal({
                 )
               ) : (
                 <>
-                  <MapPin className="h-4 w-4 text-gray-400" />
-                  <span className="text-sm text-gray-600">
+                  <MapPin className="h-4 w-4 text-muted-foreground/70" />
+                  <span className="text-sm text-muted-foreground">
                     Waiting for location...
                   </span>
                 </>
@@ -305,13 +305,13 @@ export function LocationConfirmationModal({
 
           {/* Refresh Countdown */}
           {lastRefresh && (
-            <div className="text-xs text-gray-500 text-center">
+            <div className="text-xs text-muted-foreground text-center">
               Auto-refresh in {refreshCountdown}s
             </div>
           )}
 
           {/* Minimap */}
-          <div className="relative w-full h-64 rounded-lg overflow-hidden border border-gray-200 bg-gray-100">
+          <div className="relative w-full h-64 rounded-lg overflow-hidden border border-border bg-muted">
             {location ? (
               <>
                 <iframe
@@ -327,7 +327,7 @@ export function LocationConfirmationModal({
                 />
                 <div className="absolute top-2 right-2 bg-white px-2 py-1 rounded shadow-sm text-xs z-10">
                   <div className="font-medium">Your Location</div>
-                  <div className="text-gray-600">
+                  <div className="text-muted-foreground">
                     {location.lat.toFixed(6)}, {location.lng.toFixed(6)}
                   </div>
                 </div>
@@ -336,7 +336,7 @@ export function LocationConfirmationModal({
                     href={mapLinkUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="bg-white px-3 py-1.5 rounded shadow-sm text-xs font-medium text-blue-600 hover:text-blue-700 hover:bg-blue-50 transition"
+                    className="bg-white px-3 py-1.5 rounded shadow-sm text-xs font-medium text-info hover:text-info hover:bg-info/10 transition"
                   >
                     Open in Maps →
                   </a>
@@ -344,7 +344,7 @@ export function LocationConfirmationModal({
                     href={openStreetMapLink}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="bg-white px-3 py-1.5 rounded shadow-sm text-xs font-medium text-green-600 hover:text-green-700 hover:bg-green-50 transition"
+                    className="bg-white px-3 py-1.5 rounded shadow-sm text-xs font-medium text-success hover:text-success hover:bg-success/10 transition"
                   >
                     OSM →
                   </a>
@@ -353,8 +353,8 @@ export function LocationConfirmationModal({
             ) : (
               <div className="flex items-center justify-center h-full">
                 <div className="text-center">
-                  <MapPin className="h-12 w-12 text-gray-400 mx-auto mb-2" />
-                  <p className="text-sm text-gray-500">Loading map...</p>
+                  <MapPin className="h-12 w-12 text-muted-foreground/70 mx-auto mb-2" />
+                  <p className="text-sm text-muted-foreground">Loading map...</p>
                 </div>
               </div>
             )}
@@ -362,22 +362,22 @@ export function LocationConfirmationModal({
 
           {/* Location Info */}
           {location && (
-            <div className="bg-gray-50 rounded-lg p-3 text-sm">
+            <div className="bg-muted/60 rounded-lg p-3 text-sm">
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <span className="text-gray-600">Latitude:</span>
+                  <span className="text-muted-foreground">Latitude:</span>
                   <span className="ml-2 font-mono">
                     {location.lat.toFixed(6)}
                   </span>
                 </div>
                 <div>
-                  <span className="text-gray-600">Longitude:</span>
+                  <span className="text-muted-foreground">Longitude:</span>
                   <span className="ml-2 font-mono">
                     {location.lng.toFixed(6)}
                   </span>
                 </div>
                 {lastRefresh && (
-                  <div className="col-span-2 text-xs text-gray-500">
+                  <div className="col-span-2 text-xs text-muted-foreground">
                     Last updated: {lastRefresh.toLocaleString('en-US', {
                       month: 'short',
                       day: 'numeric',
@@ -408,7 +408,7 @@ export function LocationConfirmationModal({
             }
             className={cn(
               epFormActionButton,
-              "bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              "bg-success hover:bg-success disabled:opacity-50 disabled:cursor-not-allowed"
             )}
           >
             {isConfirming ? (

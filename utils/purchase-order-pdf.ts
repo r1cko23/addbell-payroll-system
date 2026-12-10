@@ -3,20 +3,24 @@
  */
 
 import jsPDF from "jspdf";
-import { formatCurrency } from "./format";
 import type { PurchaseOrder } from "@/types/purchase-order";
+import { BRAND, brandRgb } from "@/lib/brand";
+
+// jsPDF's built-in Helvetica has no ₱ glyph, so amounts print as "PHP 1,234.00".
+const formatCurrency = (n: number) =>
+  `PHP ${Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const MARGIN = 15;
 const PAGE_WIDTH = 210;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
 
-/** Addbell brand colors (RGB for jsPDF) */
+/** Addbell brand colors (RGB for jsPDF), from the brand kit. */
 const COLORS = {
-  blue: [30, 64, 175] as [number, number, number],
-  blueLight: [59, 130, 246] as [number, number, number],
-  sepia: [139, 99, 84] as [number, number, number],
-  dark: [30, 41, 59] as [number, number, number],
-  muted: [100, 116, 139] as [number, number, number],
+  blue: brandRgb("blue"),
+  blueLight: brandRgb("blue"),
+  sepia: brandRgb("gold"),
+  dark: brandRgb("ink"),
+  muted: brandRgb("muted"),
 };
 
 export async function generatePurchaseOrderPDF(
@@ -37,20 +41,7 @@ export async function generatePurchaseOrderPDF(
   };
 
   // Header: Logo left, blue accent line
-  try {
-    const logoResponse = await fetch("/add-bell-logo-new.png");
-    if (logoResponse.ok) {
-      const logoBlob = await logoResponse.blob();
-      const logoDataUrl = await new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result as string);
-        reader.readAsDataURL(logoBlob);
-      });
-      doc.addImage(logoDataUrl, "PNG", MARGIN, yPos, 90, 16);
-    }
-  } catch {
-    // Continue without logo
-  }
+  doc.addImage(BRAND.logo.documentDataUrl, "PNG", MARGIN, yPos, 16 * BRAND.logo.aspect, 16);
 
   doc.setDrawColor(...COLORS.blue);
   doc.setLineWidth(1.5);
@@ -75,7 +66,7 @@ export async function generatePurchaseOrderPDF(
   yPos += 26;
 
   // PO Number & Date - accent bar (light blue fill)
-  doc.setFillColor(219, 234, 254); // blueMuted
+  doc.setFillColor(...brandRgb("blueTint")); // blueMuted
   doc.rect(MARGIN, yPos, CONTENT_WIDTH, 18, "F");
   doc.setDrawColor(...COLORS.blue);
   doc.setLineWidth(0.8);
@@ -105,8 +96,8 @@ export async function generatePurchaseOrderPDF(
   yPos += 22;
 
   // Legal disclaimers
-  doc.setFillColor(254, 252, 232);
-  doc.setDrawColor(234, 179, 8);
+  doc.setFillColor(...brandRgb("goldTint"));
+  doc.setDrawColor(...brandRgb("gold"));
   doc.roundedRect(MARGIN, yPos, CONTENT_WIDTH, 12, 2, 2, "FD");
   doc.setTextColor(...COLORS.dark);
   doc.setFontSize(7);
@@ -129,11 +120,11 @@ export async function generatePurchaseOrderPDF(
 
   doc.setDrawColor(...COLORS.sepia);
   doc.setLineWidth(0.3);
-  doc.setFillColor(245, 240, 237);
+  doc.setFillColor(...brandRgb("goldTint"));
   doc.roundedRect(MARGIN, yPos, colWidth, boxHeight, 2, 2, "FD");
 
   doc.setDrawColor(...COLORS.blue);
-  doc.setFillColor(219, 234, 254);
+  doc.setFillColor(...brandRgb("blueTint"));
   doc.roundedRect(MARGIN + colWidth + 10, yPos, colWidth, boxHeight, 2, 2, "FD");
 
   doc.setTextColor(...COLORS.sepia);
@@ -228,7 +219,7 @@ export async function generatePurchaseOrderPDF(
     if (idx % 2 === 1) doc.setFillColor(248, 250, 252);
     else doc.setFillColor(255, 255, 255);
     doc.rect(MARGIN, yPos, CONTENT_WIDTH, 10, "F");
-    doc.setDrawColor(226, 232, 240);
+    doc.setDrawColor(...brandRgb("line"));
     doc.rect(MARGIN, yPos, CONTENT_WIDTH, 10, "S");
     doc.text(String(item.itemNo), MARGIN + col1 / 2, yPos + 7, { align: "center" });
     doc.text(item.description, MARGIN + col1 + 2, yPos + 7, { maxWidth: col2 - 4 });
@@ -270,7 +261,7 @@ export async function generatePurchaseOrderPDF(
   doc.setFontSize(9);
   doc.text("Signature over Printed Name", MARGIN, yPos + 15);
 
-  doc.setFillColor(219, 234, 254);
+  doc.setFillColor(...brandRgb("blueTint"));
   doc.setDrawColor(...COLORS.blue);
   doc.roundedRect(PAGE_WIDTH - MARGIN - 65, yPos - 2, 65, 22, 2, 2, "FD");
   doc.setTextColor(...COLORS.blue);
@@ -288,7 +279,7 @@ export async function generatePurchaseOrderPDF(
   // Payment Terms - sepia box (dynamic height)
   const paymentTermsHeight = 12 + data.paymentTerms.length * 5;
   checkPageBreak(paymentTermsHeight + 4);
-  doc.setFillColor(245, 240, 237);
+  doc.setFillColor(...brandRgb("goldTint"));
   doc.setDrawColor(...COLORS.sepia);
   doc.roundedRect(MARGIN, yPos, CONTENT_WIDTH, paymentTermsHeight, 2, 2, "FD");
   doc.setTextColor(...COLORS.sepia);

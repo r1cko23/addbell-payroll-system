@@ -208,7 +208,7 @@ export default function ProjectClockPage() {
   };
 
   if (profileLoading || loading) {
-    return <div className="animate-pulse h-8 w-48 bg-slate-200 rounded" />;
+    return <div className="animate-pulse h-8 w-48 bg-muted rounded" />;
   }
 
   if (!project) {

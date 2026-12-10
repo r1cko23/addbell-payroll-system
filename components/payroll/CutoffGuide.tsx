@@ -18,8 +18,8 @@ const checkStyles: Record<
     row: "border-primary/20 bg-primary/5",
   },
   warn: {
-    mark: "bg-amber-500 text-white",
-    row: "border-amber-300/60 bg-amber-50",
+    mark: "bg-warning text-white",
+    row: "border-warning/40 bg-warning/10",
   },
   pending: {
     mark: "bg-muted text-muted-foreground",

@@ -3056,19 +3056,19 @@ export default function PayslipsPage() {
                   <Icon
                     name="WarningCircle"
                     size={IconSizes.md}
-                    className="text-yellow-600"
+                    className="text-warning"
                   />
                   <span>No Attendance Data</span>
                 </HStack>
               }
             >
-              <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
-                <BodySmall className="text-yellow-800 font-medium text-xs">
+              <div className="bg-warning/10 border border-warning/30 rounded-lg p-3">
+                <BodySmall className="text-foreground font-medium text-xs">
                   No time attendance data found for {selectedEmployee.full_name}{" "}
                   for the period {format(periodStart, "MMM d")} –{" "}
                   {format(periodEnd, "MMM d, yyyy")}
                 </BodySmall>
-                <BodySmall className="text-yellow-700 mt-1 text-xs">
+                <BodySmall className="text-foreground mt-1 text-xs">
                   The system attempted to generate attendance data from time
                   clock entries. If no data was found, check the
                   <strong> Time Entries</strong> page to verify records.
@@ -3104,7 +3104,7 @@ export default function PayslipsPage() {
                               ratePerDay: selectedEmployee.rate_per_day,
                               ratePerHour: selectedEmployee.rate_per_hour,
                             }) && (
-                              <BodySmall className="text-xs text-amber-800">
+                              <BodySmall className="text-xs text-foreground">
                                 Hours are from time entries. Pay stays at ₱0 until a base rate is set on this employee.
                               </BodySmall>
                             )}
@@ -3718,7 +3718,7 @@ export default function PayslipsPage() {
           {selectedEmployee && attendance && (
             <CardSection title="Payslip Summary">
               {isSavedPayslip && !isLocked && payslipHasLocalEdits && (
-                <div className="mb-2 text-xs text-amber-800 dark:text-amber-200/90 rounded border border-amber-200/80 bg-amber-50/90 dark:bg-amber-950/30 px-2 py-1.5">
+                <div className="mb-2 text-xs text-foreground dark:text-warning/70 rounded border border-warning/30 bg-warning/10 dark:bg-warning/30 px-2 py-1.5">
                   You have unsaved edits. Save payslip to update the database.
                 </div>
               )}

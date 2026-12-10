@@ -187,7 +187,7 @@ export function FundRequestAllList({
                       className={cn(
                         "whitespace-nowrap text-xs",
                         mislabeledReturn
-                          ? "bg-amber-100 text-amber-950 hover:bg-amber-100"
+                          ? "bg-warning/15 text-foreground hover:bg-warning/15"
                           : getFundRequestStatusBadgeClass(requesterStatus)
                       )}
                     >
@@ -196,7 +196,7 @@ export function FundRequestAllList({
                         : FUND_REQUEST_STATUS_LABELS[requesterStatus] ?? requesterStatus}
                     </Badge>
                     {dispositionLabel && mislabeledReturn ? (
-                      <p className="max-w-[220px] text-xs text-amber-900">
+                      <p className="max-w-[220px] text-xs text-foreground">
                         {r.rejection_reason}
                       </p>
                     ) : null}
@@ -261,7 +261,7 @@ export function FundRequestAllList({
                   className={cn(
                     "max-w-[45%] shrink-0 whitespace-normal text-right text-xs leading-snug sm:max-w-none",
                     mislabeledReturn
-                      ? "bg-amber-100 text-amber-950 hover:bg-amber-100"
+                      ? "bg-warning/15 text-foreground hover:bg-warning/15"
                       : getFundRequestStatusBadgeClass(requesterStatus)
                   )}
                 >

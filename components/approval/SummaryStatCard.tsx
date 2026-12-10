@@ -17,9 +17,9 @@ export function SummaryStatCard({
   className,
 }: SummaryStatCardProps) {
   const highlightClasses = {
-    pending: "text-yellow-600 dark:text-yellow-500",
-    success: "text-emerald-600 dark:text-emerald-500",
-    destructive: "text-red-600 dark:text-red-500",
+    pending: "text-warning dark:text-warning",
+    success: "text-success dark:text-success",
+    destructive: "text-destructive dark:text-destructive",
     warning: "text-orange-600 dark:text-orange-500",
   };
 

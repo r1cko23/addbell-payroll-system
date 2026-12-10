@@ -6,11 +6,23 @@ import { useSessionLoader } from "@/lib/hooks/useSessionLoader";
 import { useProfile } from "@/lib/hooks/useProfile";
 import { bustCache } from "@/lib/cache-client";
 import { DashboardLayout } from "@/components/DashboardLayout";
-import { dbDialogContent, dbDialogFooter, dbFilterSelect, dbHeaderActions, dbHeaderButton, dbMobileListCard, dbPageHeaderRow, dbPageWrapper, dbTableShell } from "@/lib/dashboard-ui";
+import {
+  dbDialogContent,
+  dbDialogFooter,
+  dbFilterSelect,
+  dbHeaderActions,
+  dbHeaderButton,
+  dbMobileListCard,
+  dbPageHeaderRow,
+  dbPageWrapper,
+  dbTableShell,
+  dbPageHeaderRule,
+  dbPageTitle,
+} from "@/lib/dashboard-ui";
 import { DbDesktopBlock, DbMobileBlock } from "@/components/dashboard/DashboardViewport";
 import { DashboardMobileField } from "@/components/dashboard/DashboardMobileField";
 import { cn } from "@/lib/utils";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -43,7 +55,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { formatCurrency } from "@/utils/format";
 import { format } from "date-fns";
-import { H1, H2, H3, H4, BodySmall, Caption } from "@/components/ui/typography";
+import { H2, H3, H4, BodySmall, Caption } from "@/components/ui/typography";
 import {
   Table,
   TableBody,
@@ -54,6 +66,8 @@ import {
 } from "@/components/ui/table";
 import { Icon } from "@/components/ui/phosphor-icon";
 import { useUserRole } from "@/lib/hooks/useUserRole";
+import { askConfirm } from "@/components/ui/confirm-dialog";
+import { DashboardTablePagination, paginateItems } from "@/components/dashboard/DashboardTablePagination";
 
 interface Employee {
   id: string;
@@ -127,6 +141,8 @@ export default function LoansPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterType, setFilterType] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [page, setPage] = useState(1);
+  useEffect(() => setPage(1), [searchTerm, filterType, filterStatus]);
   const [showAuditModal, setShowAuditModal] = useState(false);
   const [selectedLoanForAudit, setSelectedLoanForAudit] =
     useState<EmployeeLoan | null>(null);
@@ -940,6 +956,7 @@ export default function LoansPage() {
       (filterStatus === "inactive" && !loan.is_active);
     return matchesSearch && matchesType && matchesStatus;
   });
+  const { pageItems: pagedLoans, pageCount, safePage } = paginateItems(filteredLoans, page);
 
   if (roleLoading) {
     return (
@@ -966,21 +983,18 @@ export default function LoansPage() {
   return (
     <DashboardLayout>
       <div className={cn("min-w-0 w-full", dbPageWrapper)}>
-        <div className={dbPageHeaderRow}>
-          <H1>Loans</H1>
+        <div className={cn(dbPageHeaderRow, dbPageHeaderRule)}>
+          <h1 className={dbPageTitle}>Loans</h1>
           <div className={dbHeaderActions}>
             <Button onClick={openAddModal} className={dbHeaderButton}>
               <Icon name="Plus" className="mr-2 h-4 w-4" />
-              Add Loan
+              Add loan
             </Button>
           </div>
         </div>
 
         <Card>
-          <CardHeader>
-            <CardTitle>Loans</CardTitle>
-          </CardHeader>
-          <CardContent>
+          <CardContent className="pt-6">
             <div className="space-y-4">
               <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:gap-3">
                 <Input
@@ -1032,7 +1046,7 @@ export default function LoansPage() {
                 <>
                 <DbMobileBlock>
                   <div className="space-y-2">
-                    {filteredLoans.map((loan) => (
+                    {pagedLoans.map((loan) => (
                       <div key={loan.id} className={dbMobileListCard}>
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
@@ -1097,7 +1111,7 @@ export default function LoansPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filteredLoans.map((loan) => (
+                      {pagedLoans.map((loan) => (
                         <TableRow key={loan.id}>
                           <TableCell>
                             <div>
@@ -1172,15 +1186,15 @@ export default function LoansPage() {
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => {
+                                onClick={async () => {
+                                  const verb = loan.is_active ? "Deactivate" : "Activate";
                                   if (
-                                    confirm(
-                                      `Are you sure you want to ${
-                                        loan.is_active
-                                          ? "deactivate"
-                                          : "activate"
-                                      } this loan? This action will be logged.`
-                                    )
+                                    await askConfirm({
+                                      title: `${verb} this loan?`,
+                                      description: "This is logged.",
+                                      confirmLabel: verb,
+                                      destructive: loan.is_active,
+                                    })
                                   ) {
                                     toggleLoanStatus(loan);
                                   }
@@ -1203,6 +1217,7 @@ export default function LoansPage() {
                     </TableBody>
                   </Table>
                 </DbDesktopBlock>
+                <DashboardTablePagination page={safePage} pageCount={pageCount} total={filteredLoans.length} onPageChange={setPage} />
                 </>
               )}
             </div>
@@ -1370,7 +1385,7 @@ export default function LoansPage() {
                     }}
                     placeholder="0.00"
                   />
-                  <Caption className="text-xs text-gray-500 mt-1">
+                  <Caption className="text-xs text-muted-foreground mt-1">
                     Auto-calculates Remaining Terms when you set Current Balance
                     <br />
                     Or auto-calculates Current Balance when you set Remaining Terms
@@ -1409,7 +1424,7 @@ export default function LoansPage() {
                   }}
                   placeholder="0.00"
                 />
-                <Caption className="text-xs text-gray-500 mt-1">
+                <Caption className="text-xs text-muted-foreground mt-1">
                   Deducted every week (Wed–Tue cutoff). Auto-calculated from Original Balance ÷ (Total Terms × 4).
                 </Caption>
               </div>
@@ -1532,12 +1547,12 @@ export default function LoansPage() {
                         is_active: e.target.checked,
                       })
                     }
-                    className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                    className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
                   />
                   <Label htmlFor="is_active" className="font-normal cursor-pointer">
                     Active
                   </Label>
-                  <Caption className="text-xs text-gray-500 ml-2">
+                  <Caption className="text-xs text-muted-foreground ml-2">
                     Inactive loans are not deducted from payslips.
                   </Caption>
                 </div>
@@ -1679,7 +1694,7 @@ export default function LoansPage() {
                         </div>
                         {log.action === "UPDATE" && log.old_values && (
                           <div className="mt-3 space-y-2 text-sm">
-                            <div className="font-medium text-red-600">
+                            <div className="font-medium text-destructive">
                               Changes Made:
                             </div>
                             {Object.keys(log.new_values || {}).map((key) => {
@@ -1691,13 +1706,13 @@ export default function LoansPage() {
                                     <span className="font-medium">
                                       {key.replace(/_/g, " ").toUpperCase()}:
                                     </span>{" "}
-                                    <span className="text-red-600 line-through">
+                                    <span className="text-destructive line-through">
                                       {typeof oldVal === "number"
                                         ? formatCurrency(oldVal)
                                         : String(oldVal || "-")}
                                     </span>{" "}
                                     →{" "}
-                                    <span className="text-green-600 font-semibold">
+                                    <span className="text-success font-semibold">
                                       {typeof newVal === "number"
                                         ? formatCurrency(newVal)
                                         : String(newVal || "-")}
@@ -1771,7 +1786,7 @@ export default function LoansPage() {
                         <BodySmall className="text-muted-foreground">
                           Current Balance
                         </BodySmall>
-                        <div className="font-semibold text-green-600">
+                        <div className="font-semibold text-success">
                           {formatCurrency(
                             selectedLoanForHistory.current_balance
                           )}

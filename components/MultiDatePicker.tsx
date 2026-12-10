@@ -162,11 +162,11 @@ export function MultiDatePicker({
       "aspect-square w-full max-h-10 rounded-md flex items-center justify-center text-xs font-medium transition-colors sm:text-sm",
       {
         "text-muted-foreground": !isCurrentMonth,
-        "bg-emerald-100 text-emerald-900 border-2 border-emerald-500":
+        "bg-success/15 text-success border-2 border-success":
           isSelected,
         "bg-muted text-muted-foreground cursor-not-allowed": !isSelectable,
-        "bg-red-50 text-red-600": isHoliday && !isSelected,
-        "bg-blue-50 text-blue-600": isToday(date) && !isSelected,
+        "bg-destructive/10 text-destructive": isHoliday && !isSelected,
+        "bg-info/10 text-info": isToday(date) && !isSelected,
         "hover:bg-primary hover:text-primary-foreground":
           isSelectable && !isSelected && isCurrentMonth,
         "cursor-pointer": isSelectable,
@@ -290,15 +290,15 @@ export function MultiDatePicker({
               {/* Legend */}
               <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
                 <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 rounded bg-emerald-100 border-2 border-emerald-500" />
+                  <div className="w-4 h-4 rounded bg-success/15 border-2 border-success" />
                   <span>Selected</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 rounded bg-red-50 border border-red-200" />
+                  <div className="w-4 h-4 rounded bg-destructive/10 border border-destructive/30" />
                   <span>Holiday</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 rounded bg-blue-50 border border-blue-200" />
+                  <div className="w-4 h-4 rounded bg-info/10 border border-info/30" />
                   <span>Today</span>
                 </div>
               </div>

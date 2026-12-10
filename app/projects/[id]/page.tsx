@@ -255,7 +255,7 @@ export default function ProjectDetailPage() {
   const profit = (project?.contract_value ?? 0) - totalCost;
   const profitMargin = project?.contract_value ? (profit / project.contract_value) * 100 : 0;
 
-  if (loading || profileLoading) return <DashboardLayout><div className="animate-pulse h-8 w-48 bg-slate-200 rounded" /></DashboardLayout>;
+  if (loading || profileLoading) return <DashboardLayout><div className="animate-pulse h-8 w-48 bg-muted rounded" /></DashboardLayout>;
   if (!project) return (
     <DashboardLayout>
       <div className={cn("w-full", dbPageWrapper)}>
@@ -300,7 +300,7 @@ export default function ProjectDetailPage() {
           <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2"><DollarSign className="h-4 w-4" />Total Cost</CardTitle></CardHeader>
             <CardContent><div className="text-2xl font-bold">₱{totalCost.toLocaleString()}</div>{budget > 0 && <p className="text-xs text-muted-foreground mt-1">Budget: ₱{budget.toLocaleString()}</p>}</CardContent></Card>
           <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2"><TrendingUp className="h-4 w-4" />Profit/Loss</CardTitle></CardHeader>
-            <CardContent><div className={`text-2xl font-bold ${profit >= 0 ? "text-green-600" : "text-red-600"}`}>₱{profit.toLocaleString()}</div>{project.contract_value && <p className="text-xs text-muted-foreground mt-1">Margin: {profitMargin.toFixed(1)}%</p>}</CardContent></Card>
+            <CardContent><div className={`text-2xl font-bold ${profit >= 0 ? "text-success" : "text-destructive"}`}>₱{profit.toLocaleString()}</div>{project.contract_value && <p className="text-xs text-muted-foreground mt-1">Margin: {profitMargin.toFixed(1)}%</p>}</CardContent></Card>
           <Card><CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2"><Users className="h-4 w-4" />Team</CardTitle></CardHeader>
             <CardContent><div className="text-2xl font-bold">{assignments.filter((a) => a.is_active).length}</div><p className="text-xs text-muted-foreground mt-1">Total: {assignments.length}</p></CardContent></Card>
         </div>

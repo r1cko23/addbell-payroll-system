@@ -16,8 +16,8 @@ const TYPE_STYLES: Record<ManagerQueueType, { badge: string; border: string }> =
     border: "border-sky-200/80 hover:border-sky-400",
   },
   ftl: {
-    badge: "bg-amber-100 text-amber-900 border-amber-200",
-    border: "border-amber-200/80 hover:border-amber-400",
+    badge: "bg-warning/15 text-foreground border-warning/30",
+    border: "border-warning/30 hover:border-warning/50",
   },
 };
 

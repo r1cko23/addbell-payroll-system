@@ -264,14 +264,14 @@ function ResetPasswordClient() {
             </button>
 
             {!canReset && !linkError && (
-              <p className="text-sm text-amber-600">
+              <p className="text-sm text-warning">
                 Open this page from the password reset link we sent to your
                 email to continue.
               </p>
             )}
 
             {linkError && (
-              <p className="text-sm text-red-600">
+              <p className="text-sm text-destructive">
                 {linkError} If this link just expired, request a new reset email
                 and use it within a few minutes.
               </p>

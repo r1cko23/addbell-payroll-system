@@ -107,7 +107,7 @@ export function FundRequestAddDocument({
         storage (up to 5MB).
       </p>
       {selectedFile && !docError ? (
-        <p className="mt-2 text-sm text-emerald-700">
+        <p className="mt-2 text-sm text-success">
           Selected: {selectedFile.name} ({(selectedFile.size / 1024 / 1024).toFixed(2)} MB)
         </p>
       ) : null}

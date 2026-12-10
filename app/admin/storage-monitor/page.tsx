@@ -44,7 +44,7 @@ function UsageBar({
     tone === "danger" || percent >= 90
       ? "bg-destructive"
       : tone === "warning" || percent >= 75
-        ? "bg-amber-500"
+        ? "bg-warning"
         : "bg-primary";
 
   return (
@@ -400,7 +400,7 @@ export default function AdminStorageMonitorPage() {
                       </div>
                     </div>
                     {module.legacyBase64Count > 0 ? (
-                      <BodySmall className="mt-2 text-amber-900">
+                      <BodySmall className="mt-2 text-foreground">
                         {module.legacyBase64Count} legacy base64 file(s) still in Postgres.
                       </BodySmall>
                     ) : null}

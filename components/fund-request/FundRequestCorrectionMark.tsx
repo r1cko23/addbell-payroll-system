@@ -53,7 +53,7 @@ export function FundRequestCorrectionMark({
       editable &&
       isFundRequestReturnFieldEditable(field) ? (
         <Input
-          className="mt-2 h-10 border-red-300 bg-white"
+          className="mt-2 h-10 border-destructive/40 bg-white"
           type={editType}
           value={editValue ?? ""}
           onChange={(event) => onEditValueChange?.(event.target.value)}
@@ -109,8 +109,8 @@ export function FundRequestCorrectionGroup({
       className={cn(
         "rounded-md border p-2 sm:p-3",
         changes.length > 0
-          ? "border-emerald-500 bg-emerald-50"
-          : "border-red-400 bg-red-50",
+          ? "border-success bg-success/10"
+          : "border-destructive/50 bg-destructive/10",
         className
       )}
     >
@@ -118,7 +118,7 @@ export function FundRequestCorrectionGroup({
       {changes.map(({ field, change }) => (
         <p
           key={field}
-          className="mt-2 text-sm font-semibold text-emerald-800"
+          className="mt-2 text-sm font-semibold text-success"
         >
           {getFundRequestReturnFieldLabel(field)}:{" "}
           {formatFundRequestReturnChange(change)}

@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { H1, PageSubtitle } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
-import { dbPageHeaderRow } from "@/lib/dashboard-ui";
+import { dbPageHeaderRow, dbPageHeaderRule, dbPageTitle } from "@/lib/dashboard-ui";
 
 export type DashboardPageHeaderProps = {
   title: string;
@@ -27,17 +27,14 @@ export function DashboardPageHeader({
     <header
       className={cn(
         dbPageHeaderRow,
-        "border-b border-border/70 pb-2.5 sm:pb-4 lg:pb-6",
+        dbPageHeaderRule,
         className
       )}
     >
       <div className="min-w-0 space-y-1.5 sm:space-y-2">
         {above ? <div className="pb-0.5">{above}</div> : null}
         <H1
-          className={cn(
-            "text-xl font-semibold tracking-tight text-foreground sm:text-2xl lg:text-3xl",
-            titleClassName
-          )}
+          className={cn(dbPageTitle, titleClassName)}
         >
           {title}
         </H1>

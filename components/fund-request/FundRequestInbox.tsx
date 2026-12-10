@@ -1143,7 +1143,7 @@ export function FundRequestInbox({
                       </Caption>
                     ) : null}
                     {returnedToPurchasing ? (
-                      <Caption className="text-amber-900">
+                      <Caption className="text-foreground">
                         Returned to purchasing officer for review again
                         {r.return_reason || r.rejection_reason
                           ? `: ${r.return_reason || r.rejection_reason}`

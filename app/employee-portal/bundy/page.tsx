@@ -2022,7 +2022,7 @@ export default function BundyClockPage() {
         <Icon
           name="ArrowsClockwise"
           size={IconSizes.xl}
-          className="animate-spin text-emerald-600"
+          className="animate-spin text-success"
         />
       </div>
     );
@@ -2172,7 +2172,7 @@ export default function BundyClockPage() {
           ) : null}
 
           {isRestDayToday ? (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+            <div className="rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm text-foreground">
               <BodySmall className="font-semibold mb-1 flex items-center gap-2">
                 <Icon name="WarningCircle" size={IconSizes.sm} />
                 Rest Day Today
@@ -2188,8 +2188,8 @@ export default function BundyClockPage() {
                 className={cn(
                   "w-full py-4 md:py-6 text-base md:text-lg font-bold uppercase tracking-wider transition-all duration-200 min-h-[56px] md:min-h-[64px]",
                   currentEntry || !locationStatus?.isAllowed
-                    ? "bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200"
-                    : "bg-emerald-600 text-white shadow-md hover:bg-emerald-700 active:scale-[0.98]"
+                    ? "bg-muted text-muted-foreground/70 cursor-not-allowed border border-border"
+                    : "bg-success text-white shadow-md hover:bg-success active:scale-[0.98]"
                 )}
                 aria-label={currentEntry ? "Already clocked in" : "Clock in"}
               >
@@ -2203,7 +2203,7 @@ export default function BundyClockPage() {
                 className={cn(
                   "w-full py-4 md:py-6 text-base md:text-lg font-bold uppercase tracking-wider transition-all duration-200 min-h-[56px] md:min-h-[64px]",
                   !currentEntry || !locationStatus?.isAllowed
-                    ? "bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200"
+                    ? "bg-muted text-muted-foreground/70 cursor-not-allowed border border-border"
                     : "bg-orange-600 text-white shadow-md hover:bg-orange-700 active:scale-[0.98]"
                 )}
                 aria-label={!currentEntry ? "No active clock in" : "Clock out"}
@@ -2494,21 +2494,21 @@ export default function BundyClockPage() {
                       switch (status) {
                         case "LOG":
                         case "RD":
-                          return "bg-green-100 text-green-700 border-green-200";
+                          return "bg-success/15 text-success border-success/30";
                         case "OB":
-                          return "bg-emerald-100 text-emerald-700 border-emerald-200";
+                          return "bg-success/15 text-success border-success/30";
                         case "LEAVE":
                         case "CTO":
                           return "bg-orange-100 text-orange-700 border-orange-200";
                         case "ABSENT":
                         case "LWOP":
                         case "INC":
-                          return "bg-red-100 text-red-700 border-red-200";
+                          return "bg-destructive/15 text-destructive border-destructive/30";
                         case "RH":
                         case "SH":
                           return "bg-purple-100 text-purple-700 border-purple-200";
                         default:
-                          return "bg-gray-100 text-gray-600 border-gray-200";
+                          return "bg-muted text-muted-foreground border-border";
                       }
                     };
 
@@ -2688,21 +2688,21 @@ const HolidayCalendar = memo(
     );
 
     const leaveColor = (label: string) => {
-      if (label === "SIL") return "bg-emerald-50 border-emerald-200 text-emerald-800";
+      if (label === "SIL") return "bg-success/10 border-success/30 text-success";
       if (label === "Maternity Leave")
         return "bg-purple-50 border-purple-200 text-purple-800";
       if (label === "Paternity Leave")
         return "bg-cyan-50 border-cyan-200 text-cyan-800";
-      return "bg-emerald-50 border-emerald-200 text-emerald-800";
+      return "bg-success/10 border-success/30 text-success";
     };
 
     const statusColor = (type: CalendarEntryType) => {
-      if (type === "absent") return "bg-red-50 border-red-200 text-red-800";
+      if (type === "absent") return "bg-destructive/10 border-destructive/30 text-destructive";
       if (type === "inc")
         return "bg-orange-50 border-orange-200 text-orange-800";
       if (type === "present")
-        return "bg-emerald-50 border-emerald-200 text-emerald-800";
-      return "bg-gray-50 border-gray-200 text-gray-700";
+        return "bg-success/10 border-success/30 text-success";
+      return "bg-muted/60 border-border text-foreground";
     };
 
     return (
@@ -2736,19 +2736,19 @@ const HolidayCalendar = memo(
                 <span>Reg hol</span>
               </span>
               <span className="inline-flex items-center gap-0.5">
-                <span className="w-2 h-2 rounded-full bg-amber-400/80" aria-hidden />
+                <span className="w-2 h-2 rounded-full bg-warning/40" aria-hidden />
                 <span>Spec hol</span>
               </span>
               <span className="inline-flex items-center gap-0.5">
-                <span className="w-2 h-2 rounded-full bg-red-500/60" aria-hidden />
+                <span className="w-2 h-2 rounded-full bg-destructive/60" aria-hidden />
                 <span>Absent</span>
               </span>
               <span className="inline-flex items-center gap-0.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-500/60" aria-hidden />
+                <span className="w-2 h-2 rounded-full bg-success/60" aria-hidden />
                 <span>Present</span>
               </span>
               <span className="inline-flex items-center gap-0.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-500/60" aria-hidden />
+                <span className="w-2 h-2 rounded-full bg-success/60" aria-hidden />
                 <span>Leave</span>
               </span>
             </div>
@@ -2791,7 +2791,7 @@ const HolidayCalendar = memo(
                     <span className="sm:hidden">Reg</span>
                   </div>
                 ) : (
-                  <div className="text-[8px] sm:text-[9px] md:text-[10px] px-1 py-0.5 rounded-full bg-amber-400/30 text-amber-800 border border-amber-200 font-semibold w-fit leading-tight">
+                  <div className="text-[8px] sm:text-[9px] md:text-[10px] px-1 py-0.5 rounded-full bg-warning/40 text-foreground border border-warning/30 font-semibold w-fit leading-tight">
                     <span className="hidden sm:inline">Special Holiday</span>
                     <span className="sm:hidden">Spec</span>
                   </div>
@@ -2801,13 +2801,13 @@ const HolidayCalendar = memo(
                 <div
                   key={iso}
                   className={`min-h-[60px] sm:min-h-[70px] border-r border-b p-0.5 overflow-hidden flex flex-col items-center justify-start ${
-                    isCurrentMonth ? "bg-white" : "bg-muted/60 text-gray-400"
+                    isCurrentMonth ? "bg-white" : "bg-muted/60 text-muted-foreground/70"
                   }`}
                 >
                   <div className="w-full flex justify-center mb-0.5">
                     <div
                       className={`font-semibold text-[10px] ${
-                        isToday ? "text-emerald-600" : "text-gray-600"
+                        isToday ? "text-success" : "text-muted-foreground"
                       }`}
                     >
                       {formatDate(day, "d")}
@@ -2816,7 +2816,7 @@ const HolidayCalendar = memo(
 
                   <div className="flex flex-col gap-0.5 text-[7px] leading-tight overflow-hidden items-center w-full">
                     {holiday && (
-                      <div className="font-semibold text-gray-900 leading-tight line-clamp-1 break-words text-[7px] text-center">
+                      <div className="font-semibold text-foreground leading-tight line-clamp-1 break-words text-[7px] text-center">
                         {holiday.name.length > 10
                           ? holiday.name.slice(0, 8) + "..."
                           : holiday.name}
@@ -2859,7 +2859,7 @@ const HolidayCalendar = memo(
                           </div>
                         ))}
                         {leaves.length > 2 && (
-                          <div className="px-0.5 py-0 rounded-full border font-semibold text-[7px] bg-gray-100 text-gray-600 w-fit leading-tight">
+                          <div className="px-0.5 py-0 rounded-full border font-semibold text-[7px] bg-muted text-muted-foreground w-fit leading-tight">
                             +{leaves.length - 2}
                           </div>
                         )}
@@ -2882,7 +2882,7 @@ const HolidayCalendar = memo(
                           return (
                             <div
                               key={`${entry.clock_in_time}-${idx}`}
-                              className="inline-flex items-center gap-0.5 bg-emerald-50 border border-emerald-100 rounded-full px-0.5 py-0 text-emerald-800 text-[7px] font-semibold w-fit leading-tight"
+                              className="inline-flex items-center gap-0.5 bg-success/10 border border-success/25 rounded-full px-0.5 py-0 text-success text-[7px] font-semibold w-fit leading-tight"
                             >
                               {timeLabel.length > 8
                                 ? timeLabel.slice(0, 7) + "..."
@@ -2891,7 +2891,7 @@ const HolidayCalendar = memo(
                           );
                         })}
                         {times.length > 1 && (
-                          <div className="px-0.5 py-0 rounded-full border font-semibold text-[7px] bg-emerald-100 text-emerald-700 w-fit leading-tight">
+                          <div className="px-0.5 py-0 rounded-full border font-semibold text-[7px] bg-success/15 text-success w-fit leading-tight">
                             +{times.length - 1}
                           </div>
                         )}

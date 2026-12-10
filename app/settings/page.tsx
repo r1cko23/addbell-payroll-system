@@ -427,7 +427,6 @@ export default function SettingsPage() {
       <div className={cn("w-full", dbPageWrapper)}>
         <DashboardPageHeader
           title="Settings"
-          description="System configuration and user management."
         />
         {/* User Info */}
         <CardSection title="Your Account">
@@ -566,7 +565,7 @@ export default function SettingsPage() {
             <DbDesktopBlock>
             <div className="w-full max-w-full overflow-x-auto rounded-lg border border-border/80">
               <table className="w-full min-w-[980px] divide-y divide-border/70">
-                <thead className="bg-gray-50">
+                <thead className="bg-muted/60">
                   <tr>
                     <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase">
                       Name
@@ -901,7 +900,7 @@ export default function SettingsPage() {
                       key={holiday.id}
                       justify="between"
                       align="center"
-                      className="p-2 bg-red-50 rounded w-full"
+                      className="p-2 bg-destructive/10 rounded w-full"
                     >
                       <BodySmall>{holiday.holiday_name}</BodySmall>
                       <Caption>
@@ -922,7 +921,7 @@ export default function SettingsPage() {
                       key={holiday.id}
                       justify="between"
                       align="center"
-                      className="p-2 bg-yellow-50 rounded w-full"
+                      className="p-2 bg-warning/10 rounded w-full"
                     >
                       <BodySmall>{holiday.holiday_name}</BodySmall>
                       <Caption>

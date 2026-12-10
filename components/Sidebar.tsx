@@ -42,6 +42,7 @@ const GROUP_ICONS: Record<string, React.ElementType> = {
   People: UsersThree,
   "Time & Attendance": ClockClockwise,
   "Requests & Approvals": ClipboardText,
+  Reports: FileText,
   Settings: Gear,
 };
 

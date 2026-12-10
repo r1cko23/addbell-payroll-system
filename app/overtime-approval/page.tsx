@@ -1062,7 +1062,6 @@ export default function OvertimeApprovalPage() {
       <div className={cn("w-full", dbPageWrapper)}>
         <DashboardPageHeader
           title="OT approvals"
-          description="Review and act on pending OT requests."
         />
 
         {/* Stats */}
@@ -1253,21 +1252,21 @@ export default function OvertimeApprovalPage() {
                             {otPunchStatusByRequestId[req.id]?.hasCompletedPair ? (
                               <Badge
                                 variant="outline"
-                                className="bg-emerald-100 text-emerald-900 border-emerald-200"
+                                className="bg-success/15 text-success border-success/30"
                               >
                                 OT punch complete
                               </Badge>
                             ) : otPunchStatusByRequestId[req.id]?.isOpen ? (
                               <Badge
                                 variant="outline"
-                                className="bg-amber-100 text-amber-900 border-amber-200"
+                                className="bg-warning/15 text-foreground border-warning/30"
                               >
                                 OT punch open (awaiting time out)
                               </Badge>
                             ) : (
                               <Badge
                                 variant="outline"
-                                className="bg-red-100 text-red-900 border-red-200"
+                                className="bg-destructive/15 text-destructive border-destructive/30"
                               >
                                 OT punch not completed
                               </Badge>
@@ -1310,7 +1309,7 @@ export default function OvertimeApprovalPage() {
                               href={req.attachment_url}
                               target="_blank"
                               rel="noreferrer"
-                              className="text-emerald-600 underline"
+                              className="text-success underline"
                             >
                               View Attachment
                             </a>
@@ -1389,10 +1388,10 @@ export default function OvertimeApprovalPage() {
                             variant="outline"
                             className={
                               isDone
-                                  ? "bg-emerald-600 text-white border-emerald-600"
+                                  ? "bg-success text-white border-success"
                                 : isCurrent
-                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                  : "bg-slate-50 text-slate-500 border-slate-200"
+                                  ? "bg-success/10 text-success border-success/30"
+                                  : "bg-muted/60 text-muted-foreground border-border"
                             }
                           >
                             {index + 1}. {label}
@@ -1576,7 +1575,7 @@ export default function OvertimeApprovalPage() {
                       href={selected.attachment_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex items-center gap-2 text-sm text-emerald-600 underline hover:text-emerald-700"
+                      className="flex items-center gap-2 text-sm text-success underline hover:text-success"
                     >
                       <Icon name="Paperclip" size={IconSizes.sm} />
                       View Attachment

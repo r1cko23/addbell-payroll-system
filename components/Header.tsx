@@ -8,6 +8,7 @@ import type { User } from "@supabase/supabase-js";
 import { List, CaretDown } from "phosphor-react";
 import { Button } from "@/components/ui/button";
 import { DashboardTopNav } from "@/components/DashboardTopNav";
+import { GlobalSearch } from "@/components/GlobalSearch";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -208,7 +209,7 @@ export function Header({ onMenuClick }: HeaderProps) {
           <Button
             variant="ghost"
             size="icon"
-            className={cn("shrink-0 md:hidden", dbAppBarGhostButton)}
+            className={cn("shrink-0 xl:hidden", dbAppBarGhostButton)}
             onClick={onMenuClick}
             aria-label="Open navigation"
           >
@@ -222,10 +223,12 @@ export function Header({ onMenuClick }: HeaderProps) {
             className="h-9 w-auto max-w-[9rem] object-contain"
           />
         </Link>
-        <DashboardTopNav className="hidden min-w-0 flex-1 md:flex" />
+        <DashboardTopNav className="hidden min-w-0 flex-1 xl:flex" />
         <div className="ml-auto flex shrink-0 items-center gap-2">
+          <GlobalSearch className="h-11 w-11 justify-center px-0 2xl:w-60 2xl:justify-start 2xl:px-3" />
           <ChangePasswordDialog
             variant="dashboard"
+            compactBelow="2xl"
             className={dbAppBarOutlineButton}
           />
           <DropdownMenu>
@@ -246,7 +249,7 @@ export function Header({ onMenuClick }: HeaderProps) {
                     {getInitials()}
                   </AvatarFallback>
                 </Avatar>
-                <div className="hidden flex-col items-start sm:flex">
+                <div className="hidden flex-col items-start xl:flex">
                   <span className="text-sm font-medium text-sidebar-foreground">
                     {displayName || user?.email}
                   </span>
@@ -263,11 +266,11 @@ export function Header({ onMenuClick }: HeaderProps) {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel>My Account</DropdownMenuLabel>
+              <DropdownMenuLabel className="font-normal text-muted-foreground">Signed in</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={handleLogout}>
                 <Icon name="SignOut" size={IconSizes.sm} className="mr-2" />
-                <span>Logout</span>
+                <span>Sign out</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

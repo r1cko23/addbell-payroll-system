@@ -3,6 +3,7 @@
 import React from "react";
 import { format } from "date-fns";
 import { formatCurrency } from "@/utils/format";
+import { BRAND } from "@/lib/brand";
 
 interface PayslipData {
   employee: {
@@ -66,7 +67,8 @@ export function PayslipMultiPrint({
 
   const compactHeaderStyle = {
     ...compactCellStyle,
-    backgroundColor: "#e5e7eb",
+    backgroundColor: BRAND.colors.blueTint,
+    color: BRAND.colors.navy,
     fontWeight: "bold" as const,
     fontSize: "5pt",
   };
@@ -89,7 +91,7 @@ export function PayslipMultiPrint({
         style={{
           textAlign: "center",
           marginBottom: "3px",
-          borderBottom: "1px solid #000",
+          borderBottom: `1px solid ${BRAND.colors.blue}`,
           paddingBottom: "2px",
           display: "flex",
           justifyContent: "center",
@@ -97,7 +99,7 @@ export function PayslipMultiPrint({
         }}
       >
         <img
-          src="/add-bell-logo-new.png"
+          src={BRAND.logo.full}
           alt="Add-bell Technical Services, Inc."
           style={{
             height: "36px",

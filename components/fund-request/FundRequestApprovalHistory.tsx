@@ -97,7 +97,7 @@ export function FundRequestApprovalHistory({
             <span className="font-medium">Cutoff adjustments:</span>
             <ul className="mt-1 space-y-1 pl-4">
               {cutoffAdjustments.map((entry, index) => (
-                <li key={`${entry.moved_at}-${index}`} className="text-amber-900">
+                <li key={`${entry.moved_at}-${index}`} className="text-foreground">
                   {formatFundRequestCutoffAdjustmentEntry(
                     entry,
                     approverNames[entry.moved_by] ?? "Unknown user",
@@ -119,7 +119,7 @@ export function FundRequestApprovalHistory({
                   className={
                     entry.action === "reject" && !entry.undone_at
                       ? "text-destructive"
-                      : "text-amber-900"
+                      : "text-foreground"
                   }
                 >
                   {format(new Date(entry.rejected_at), "MMM d, yyyy")} at{" "}
@@ -130,7 +130,7 @@ export function FundRequestApprovalHistory({
             </ul>
           </li>
         ) : request.rejected_at ? (
-          <li className={mislabeledReturn ? "text-amber-900" : "text-destructive"}>
+          <li className={mislabeledReturn ? "text-foreground" : "text-destructive"}>
             <span className="font-medium">
               {mislabeledReturn ? "Recorded as rejected (likely a return):" : "Rejected by:"}
             </span>{" "}
@@ -140,7 +140,7 @@ export function FundRequestApprovalHistory({
             {request.rejection_reason ? ` — ${request.rejection_reason}` : ""}
           </li>
         ) : request.returned_at ? (
-          <li className="text-amber-900">
+          <li className="text-foreground">
             <span className="font-medium">Returned by:</span>{" "}
             {approverNames[request.returned_by ?? ""] ?? "—"} on{" "}
             {format(new Date(request.returned_at), "MMM d, yyyy")} at{" "}
@@ -150,7 +150,7 @@ export function FundRequestApprovalHistory({
         ) : null}
 
         {mislabeledReturn && dispositionLabel ? (
-          <li className="rounded-md border border-amber-300/60 bg-amber-50 px-2 py-1 text-xs text-amber-950">
+          <li className="rounded-md border border-warning/40 bg-warning/10 px-2 py-1 text-xs text-foreground">
             {dispositionLabel}. The reason text suggests this was a return to
             purchasing during a system fix, not a final rejection.
           </li>

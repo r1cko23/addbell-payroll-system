@@ -987,7 +987,6 @@ export default function LeaveApprovalPage() {
       <div className={cn("w-full", dbPageWrapper)}>
         <DashboardPageHeader
           title="Leave approvals"
-          description="Review and act on pending leave requests."
         />
 
         {/* Stats */}
@@ -1302,10 +1301,10 @@ export default function LeaveApprovalPage() {
                               className={cn(
                                 "text-xs",
                                 isDone
-                                  ? "bg-emerald-600 text-white border-emerald-600"
+                                  ? "bg-success text-white border-success"
                                   : isCurrent
-                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                    : "bg-slate-50 text-slate-500 border-slate-200"
+                                    ? "bg-success/10 text-success border-success/30"
+                                    : "bg-muted/60 text-muted-foreground border-border"
                               )}
                             >
                               {index + 1}. {label}
@@ -1344,7 +1343,7 @@ export default function LeaveApprovalPage() {
                         className={cn(
                           "inline-block rounded px-2 py-0.5 text-sm font-semibold",
                           normalizeLeaveTypeLabel(selectedRequest.leave_type) === "SIL"
-                            ? "bg-emerald-100 text-emerald-800"
+                            ? "bg-success/15 text-success"
                             : "bg-orange-100 text-orange-800"
                         )}
                       >
@@ -1361,7 +1360,7 @@ export default function LeaveApprovalPage() {
 
                     <div className="space-y-1">
                       <p className="text-xs text-muted-foreground">Total Days</p>
-                      <p className="text-sm font-semibold text-emerald-600">
+                      <p className="text-sm font-semibold text-success">
                         {selectedRequest.total_days}{" "}
                         {selectedRequest.total_days === 1 ? "day" : "days"}
                       </p>
@@ -1394,8 +1393,8 @@ export default function LeaveApprovalPage() {
                                 "text-sm font-semibold",
                                 selectedRequest.employees.sil_credits >=
                                   selectedRequest.total_days
-                                  ? "text-green-600"
-                                  : "text-red-600"
+                                  ? "text-success"
+                                  : "text-destructive"
                               )}
                             >
                               {selectedRequest.employees.sil_credits} credits
@@ -1495,7 +1494,7 @@ export default function LeaveApprovalPage() {
                     selectedRequest.account_manager_notes) && (
                     <div className="space-y-1">
                       <p className="text-xs text-muted-foreground">Manager Notes</p>
-                      <div className="rounded-md border border-emerald-200 bg-emerald-50 p-2.5 text-sm">
+                      <div className="rounded-md border border-success/30 bg-success/10 p-2.5 text-sm">
                         {selectedRequest.project_manager_notes ||
                           selectedRequest.account_manager_notes}
                       </div>
@@ -1505,7 +1504,7 @@ export default function LeaveApprovalPage() {
                   {selectedRequest.hr_notes && (
                     <div className="space-y-1">
                       <p className="text-xs text-muted-foreground">HR Notes</p>
-                      <div className="rounded-md border border-green-200 bg-green-50 p-2.5 text-sm">
+                      <div className="rounded-md border border-success/30 bg-success/10 p-2.5 text-sm">
                         {selectedRequest.hr_notes}
                       </div>
                     </div>
@@ -1517,7 +1516,7 @@ export default function LeaveApprovalPage() {
                         <p className="text-xs text-muted-foreground">
                           Rejection Reason
                         </p>
-                        <div className="rounded-md border border-red-200 bg-red-50 p-2.5 text-sm text-red-900">
+                        <div className="rounded-md border border-destructive/30 bg-destructive/10 p-2.5 text-sm text-destructive">
                           {selectedRequest.rejection_reason}
                         </div>
                       </div>

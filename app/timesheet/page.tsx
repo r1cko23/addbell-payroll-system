@@ -73,6 +73,7 @@ import {
   resolveDaysWorkTotals,
 } from "@/lib/ph-payroll";
 import type { TimeClockEntry } from "@/lib/timesheet-auto-generator";
+import { askConfirm } from "@/components/ui/confirm-dialog";
 
 interface Employee {
   id: string;
@@ -1713,7 +1714,7 @@ export default function TimesheetPage() {
       return;
     }
     if (!entryIds.length) return;
-    if (!confirm(`Remove time entry for ${dateLabel}? This cannot be undone.`)) return;
+    if (!(await askConfirm({ title: `Remove the time entry for ${dateLabel}?`, description: "This can't be undone.", confirmLabel: "Remove", destructive: true }))) return;
     for (const id of entryIds) {
       const { error } = await supabase.from("time_entries").delete().eq("id", id);
       if (error) {
@@ -1967,11 +1968,11 @@ export default function TimesheetPage() {
         {/* Status Legend */}
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1">
-            <div className="h-2.5 w-2.5 rounded-full bg-green-500"></div>
+            <div className="h-2.5 w-2.5 rounded-full bg-success"></div>
             <span>OT / RD</span>
           </div>
           <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1">
-            <div className="h-2.5 w-2.5 rounded-full bg-blue-500"></div>
+            <div className="h-2.5 w-2.5 rounded-full bg-info"></div>
             <span>OB</span>
           </div>
           <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1">
@@ -1979,7 +1980,7 @@ export default function TimesheetPage() {
             <span>LEAVE</span>
           </div>
           <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1">
-            <div className="h-2.5 w-2.5 rounded-full bg-red-500"></div>
+            <div className="h-2.5 w-2.5 rounded-full bg-destructive"></div>
             <span>ABSENT / LWOP / INC</span>
           </div>
         </div>
@@ -2017,16 +2018,16 @@ export default function TimesheetPage() {
                   const isWeekend = day.dayName === "Sat" || day.dayName === "Sun";
                   const statusColor =
                     day.status === "LOG" || day.status === "OT" || day.status === "RD"
-                      ? "bg-green-100 text-green-700 border-green-200"
+                      ? "bg-success/15 text-success border-success/30"
                       : day.status === "OB"
-                        ? "bg-blue-100 text-blue-700 border-blue-200"
+                        ? "bg-info/15 text-info border-info/30"
                         : day.status === "LEAVE" || day.status === "CTO"
                           ? "bg-orange-100 text-orange-700 border-orange-200"
                           : day.status === "ABSENT" || day.status === "LWOP" || day.status === "INC"
-                            ? "bg-red-100 text-red-700 border-red-200"
+                            ? "bg-destructive/15 text-destructive border-destructive/30"
                             : day.status === "RH" || day.status === "SH"
                               ? "bg-purple-100 text-purple-700 border-purple-200"
-                              : "bg-gray-100 text-gray-600 border-gray-200";
+                              : "bg-muted text-muted-foreground border-border";
                   const bhDisplay =
                     day.status === "LWOP" && !day.isHalfDayLeave
                       ? "—"
@@ -2169,21 +2170,21 @@ export default function TimesheetPage() {
                         case "LOG":
                         case "OT":
                         case "RD":
-                          return "bg-green-100 text-green-700 border-green-200";
+                          return "bg-success/15 text-success border-success/30";
                         case "OB":
-                          return "bg-blue-100 text-blue-700 border-blue-200";
+                          return "bg-info/15 text-info border-info/30";
                         case "LEAVE":
                         case "CTO":
                           return "bg-orange-100 text-orange-700 border-orange-200";
                         case "ABSENT":
                         case "LWOP":
                         case "INC":
-                          return "bg-red-100 text-red-700 border-red-200";
+                          return "bg-destructive/15 text-destructive border-destructive/30";
                         case "RH":
                         case "SH":
                           return "bg-purple-100 text-purple-700 border-purple-200";
                         default:
-                          return "bg-gray-100 text-gray-600 border-gray-200";
+                          return "bg-muted text-muted-foreground border-border";
                       }
                     };
 

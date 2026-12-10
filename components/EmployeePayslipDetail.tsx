@@ -140,16 +140,16 @@ export function EmployeePayslipDetail({
       {showScreen && (
         <>
           {!hasAttendance ? (
-            <Card className="border-amber-200 bg-amber-50/80">
-              <CardContent className="py-4 text-sm text-amber-900">
+            <Card className="border-warning/30 bg-warning/10">
+              <CardContent className="py-4 text-sm text-foreground">
                 Detailed hour-by-hour breakdown is not available for this
                 payslip yet. Gross and net pay are shown below. Contact HR if
                 you need a full breakdown re-generated.
               </CardContent>
             </Card>
           ) : employee.rate_per_hour <= 0 ? (
-            <Card className="border-amber-200 bg-amber-50/80">
-              <CardContent className="py-4 text-sm text-amber-900">
+            <Card className="border-warning/30 bg-warning/10">
+              <CardContent className="py-4 text-sm text-foreground">
                 Pay rates are not on file for this account. Contact HR to
                 update your employee profile.
               </CardContent>

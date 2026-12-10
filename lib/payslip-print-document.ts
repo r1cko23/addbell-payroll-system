@@ -127,6 +127,8 @@ export const PAYSLIP_PRINT_PAGE_STYLES = `
     margin: 0;
     padding: 0;
     box-sizing: border-box;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
   html, body {
     width: 100%;

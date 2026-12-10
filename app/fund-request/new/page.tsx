@@ -1050,7 +1050,7 @@ export default function NewFundRequestPage() {
                           showAllOption={false}
                           placeholder="Search your employee name or ID..."
                         />
-                        <p className="text-xs text-amber-700">
+                        <p className="text-xs text-foreground">
                           This dashboard account is not linked yet. Select your employee
                           record once to continue.
                         </p>
@@ -1420,7 +1420,7 @@ export default function NewFundRequestPage() {
                     {requestFormCopy.fundRequest.supportingDocHint}
                   </p>
                   {supportingDoc && !docError ? (
-                    <p className="mt-2 text-sm text-emerald-700">
+                    <p className="mt-2 text-sm text-success">
                       Attached: {supportingDoc.name} (
                       {(supportingDoc.size / 1024 / 1024).toFixed(2)} MB)
                     </p>

@@ -17,7 +17,6 @@ import {
 import { cn } from "@/lib/utils";
 import { isEmployeePortalNavActive } from "@/lib/employee-portal-nav";
 import { useEmployeeSession } from "@/contexts/EmployeeSessionContext";
-import { createClient } from "@/lib/supabase/client";
 
 type NavItem = {
   name: string;
@@ -125,7 +124,6 @@ export function EmployeePortalSidebar({
 }: EmployeePortalSidebarProps) {
   const pathname = usePathname();
   const { employee } = useEmployeeSession();
-  const supabase = createClient();
   const [isAccountSupervisor, setIsAccountSupervisor] = useState<boolean>(false);
   const [loadingEmployeeType, setLoadingEmployeeType] = useState(true);
   const FallbackIcon = WarningCircle;
@@ -138,23 +136,19 @@ export function EmployeePortalSidebar({
       }
 
       try {
-        const { data: employeeData, error } = await supabase
-          .from("employees")
-          .select("position, employment_type, full_name")
-          .eq("id", employee.id)
-          .maybeSingle();
-
-        if (error) {
-          console.error("EmployeePortalSidebar - Error fetching employee:", {
-            error,
-            uuid: employee.id,
-            employeeId: employee.employee_id,
-            errorCode: error.code,
-            errorMessage: error.message,
-          });
+        // Portal sessions have no Supabase JWT, so the employees table is read through the portal API.
+        const res = await fetch(
+          `/api/employee-portal/employee-profile?employee_id=${encodeURIComponent(employee.id)}`
+        );
+        if (!res.ok) {
+          console.error("EmployeePortalSidebar - Error fetching employee:", res.status);
           setLoadingEmployeeType(false);
           return;
         }
+        const employeeData = (await res.json()) as {
+          position: string | null;
+          employment_type: string | null;
+        } | null;
 
         if (!employeeData) {
           setLoadingEmployeeType(false);
@@ -182,7 +176,7 @@ export function EmployeePortalSidebar({
     };
 
     fetchEmployeeInfo();
-  }, [employee?.id, employee?.employee_id, supabase]);
+  }, [employee?.id]);
 
   const navGroups = useMemo(() => {
     return getNavGroups(isAccountSupervisor);

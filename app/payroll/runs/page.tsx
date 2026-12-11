@@ -37,7 +37,7 @@ import {
 import { askConfirm } from "@/components/ui/confirm-dialog";
 
 const RUN_COLUMNS = "id, kind, year, name, status, source_file, record_count, total_amount, created_at, posted_at, voided_at";
-const EMPLOYEE_COLUMNS = "id, employee_id, full_name, salary_basis, base_rate, is_active, bank_account_number";
+const EMPLOYEE_COLUMNS = "id, employee_id, full_name, salary_basis, base_rate, is_active, bank_account_number, bank_account_name";
 
 const STATUS_BADGE: Record<PayoutRun["status"], "pending" | "success" | "outline"> = {
   draft: "pending",
@@ -45,7 +45,7 @@ const STATUS_BADGE: Record<PayoutRun["status"], "pending" | "success" | "outline
   void: "outline",
 };
 
-type EmployeeWithBank = AppEmployee & { bank_account_number: string | null };
+type EmployeeWithBank = AppEmployee & { bank_account_number: string | null; bank_account_name: string | null };
 
 export default function PayoutRunsPage() {
   const supabase = useMemo(() => createClient(), []);
@@ -454,6 +454,7 @@ export default function PayoutRunsPage() {
                       <TableHeader>
                         <TableRow>
                           <TableHead>Employee</TableHead>
+                          <TableHead>Name on BDO file</TableHead>
                           <TableHead>BDO account</TableHead>
                           <TableHead className="text-right">Bonus</TableHead>
                         </TableRow>
@@ -471,8 +472,11 @@ export default function PayoutRunsPage() {
                                   <span className="block text-xs text-muted-foreground">{e.employee_id}</span>
                                 )}
                               </TableCell>
-                              <TableCell className="tabular-nums text-muted-foreground">
-                                {e.bank_account_number || "None"}
+                              <TableCell className="text-base font-semibold">
+                                {e.bank_account_name?.trim() || e.full_name}
+                              </TableCell>
+                              <TableCell className="whitespace-nowrap font-mono text-base font-semibold tracking-wide">
+                                {e.bank_account_number || <span className="font-sans text-destructive">No BDO account</span>}
                               </TableCell>
                               <TableCell className="text-right">
                                 <Input

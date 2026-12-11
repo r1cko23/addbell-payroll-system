@@ -339,11 +339,11 @@ export default function DebitMemosPage() {
                 <TableBody>
                   {selected.lines.map((l, i) => (
                     <TableRow key={`${l.employee_id ?? l.name}-${i}`}>
-                      <TableCell>
+                      <TableCell className="text-base font-semibold">
                         {l.name}
-                        {l.code && <span className="block text-xs text-muted-foreground">{l.code}</span>}
+                        {l.code && <span className="block text-xs font-normal text-muted-foreground">{l.code}</span>}
                       </TableCell>
-                      <TableCell className="tabular-nums">{l.account}</TableCell>
+                      <TableCell className="whitespace-nowrap font-mono text-base font-semibold tracking-wide">{l.account}</TableCell>
                       <TableCell className="text-right tabular-nums">{formatCurrency(Number(l.amount))}</TableCell>
                     </TableRow>
                   ))}

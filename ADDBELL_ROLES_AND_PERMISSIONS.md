@@ -251,6 +251,11 @@ Any role in the workflow can reject the request with a reason.
 - **HR:** ❌ Cannot approve (can only generate)
 - **Others:** ❌ No access
 
+### Payout runs and debit memos
+- **13th month and SIL conversion runs, payroll debit memos:** anyone with salary access (admin, upper management, HR or operations manager with `can_access_salary`).
+- **Bonus runs and their debit memos:** admin and upper management only. Hidden from HR and operations managers, own bonus included (`can_see_payout_kind`, migration `20261211180000_bonus_runs_admin_um_only.sql`; the Bonus kind only shows for management on Payout runs).
+- **Approve a debit memo:** admin, upper management, or an operations manager with salary access. Admin and upper management may approve one they prepared.
+
 ---
 
 ## Notes

@@ -49,7 +49,8 @@ type EmployeeWithBank = AppEmployee & { bank_account_number: string | null };
 
 export default function PayoutRunsPage() {
   const supabase = useMemo(() => createClient(), []);
-  const { canAccessSalaryInfo, loading: roleLoading } = useUserRole();
+  // Bonus runs are admin and upper management only (RLS hides them from everyone else).
+  const { canAccessSalaryInfo, isManagement, loading: roleLoading } = useUserRole();
 
   const [runs, setRuns] = useState<PayoutRun[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -303,7 +304,7 @@ export default function PayoutRunsPage() {
                 <SelectContent>
                   <SelectItem value="thirteenth_month">13th month</SelectItem>
                   <SelectItem value="sil_conversion">SIL conversion</SelectItem>
-                  <SelectItem value="bonus">Bonus</SelectItem>
+                  {isManagement && <SelectItem value="bonus">Bonus</SelectItem>}
                 </SelectContent>
               </Select>
             </label>

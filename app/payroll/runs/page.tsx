@@ -35,8 +35,13 @@ import {
   type PayoutRunLine,
 } from "@/lib/payout-runs";
 import { askConfirm } from "@/components/ui/confirm-dialog";
+import { DEBIT_MEMO_STATUS_LABELS, type DebitMemo } from "@/lib/debit-memos";
 
-const RUN_COLUMNS = "id, kind, year, name, status, source_file, record_count, total_amount, created_at, posted_at, voided_at";
+const RUN_COLUMNS =
+  "id, kind, year, name, status, source_file, record_count, total_amount, created_at, posted_at, voided_at, debit_memos(status, bdo_reference, confirmed_at)";
+
+type RunMemo = Pick<DebitMemo, "status" | "bdo_reference" | "confirmed_at">;
+type RunWithMemo = PayoutRun & { memo: RunMemo | null };
 const EMPLOYEE_COLUMNS = "id, employee_id, full_name, salary_basis, base_rate, is_active, bank_account_number, bank_account_name";
 
 const STATUS_BADGE: Record<PayoutRun["status"], "pending" | "success" | "outline"> = {
@@ -52,7 +57,7 @@ export default function PayoutRunsPage() {
   // Bonus runs are admin and upper management only (RLS hides them from everyone else).
   const { canAccessSalaryInfo, isManagement, loading: roleLoading } = useUserRole();
 
-  const [runs, setRuns] = useState<PayoutRun[] | null>(null);
+  const [runs, setRuns] = useState<RunWithMemo[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [lines, setLines] = useState<PayoutRunLine[] | null>(null);
@@ -82,7 +87,14 @@ export default function PayoutRunsPage() {
       return;
     }
     setLoadError(null);
-    setRuns(((data ?? []) as any[]).map((r) => ({ ...r, total_amount: Number(r.total_amount) })));
+    setRuns(
+      ((data ?? []) as any[]).map(({ debit_memos, ...r }) => ({
+        ...r,
+        total_amount: Number(r.total_amount),
+        // One memo per run, so PostgREST embeds an object; accept a list too.
+        memo: ([] as RunMemo[]).concat(debit_memos ?? []).find((m) => m.status !== "void") ?? null,
+      }))
+    );
   }, [supabase]);
 
   const loadLines = useCallback(
@@ -372,11 +384,28 @@ export default function PayoutRunsPage() {
                         {r.source_file && <span className="block text-xs text-muted-foreground">{r.source_file}</span>}
                       </TableCell>
                       <TableCell>
-                        <Badge variant={STATUS_BADGE[r.status]} className="capitalize">
-                          {r.status}
-                        </Badge>
-                        {r.posted_at && (
-                          <span className="block text-xs text-muted-foreground">{r.posted_at.slice(0, 10)}</span>
+                        {r.memo?.status === "confirmed" ? (
+                          <>
+                            <Badge variant="success">Paid</Badge>
+                            <span className="mt-1 block font-mono text-xs">Ref: {r.memo.bdo_reference}</span>
+                            {r.memo.confirmed_at && (
+                              <span className="block text-xs text-muted-foreground">{r.memo.confirmed_at.slice(0, 10)}</span>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            <Badge variant={STATUS_BADGE[r.status]} className="capitalize">
+                              {r.status}
+                            </Badge>
+                            {r.posted_at && (
+                              <span className="block text-xs text-muted-foreground">{r.posted_at.slice(0, 10)}</span>
+                            )}
+                            {r.status === "posted" && r.memo && (
+                              <span className="block text-xs text-muted-foreground">
+                                {DEBIT_MEMO_STATUS_LABELS[r.memo.status]}
+                              </span>
+                            )}
+                          </>
                         )}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">{r.record_count}</TableCell>
@@ -397,7 +426,7 @@ export default function PayoutRunsPage() {
         {selected && (
           <CardSection
             title={payoutRunTitle(selected)}
-            description={`${selected.record_count} people, ${formatCurrency(selected.total_amount)}. Status: ${selected.status}.`}
+            description={`${selected.record_count} people, ${formatCurrency(selected.total_amount)}. ${selected.memo?.status === "confirmed" ? `Paid, BDO reference ${selected.memo.bdo_reference}` : `Status: ${selected.status}`}.`}
           >
             <HStack gap="2" className="flex-wrap items-end">
               {canPostPayoutRun(selected) && (

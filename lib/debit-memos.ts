@@ -1,7 +1,7 @@
 /**
  * Debit memo queue (GP-HRIS's Debit Memo Queue, one company): every posted payroll run and
  * posted 13th month / SIL / bonus run gets a memo with its BDO lines frozen at post.
- * queued → prepared (HR) → approved (approver, not the preparer) → awaiting_ref (BDO file made)
+ * queued → prepared (HR) → approved (approver; not the preparer unless admin or upper management) → awaiting_ref (BDO file made)
  * → confirmed (BDO reference pasted). The approver can return a prepared memo or void it before
  * the file. The database enforces all of this (debit_memos_guard); these gates only drive the UI.
  */
@@ -53,13 +53,14 @@ export const DEBIT_MEMO_STATUS_LABELS: Record<DebitMemoStatus, string> = {
   void: "Void",
 };
 
-export type DebitMemoActor = { userId: string; canAccessSalary: boolean; canApprove: boolean };
+/** canApproveOwn: admin and upper management may approve a memo they prepared. */
+export type DebitMemoActor = { userId: string; canAccessSalary: boolean; canApprove: boolean; canApproveOwn?: boolean };
 
 export const canPrepareDebitMemo = (m: Pick<DebitMemo, "status">, a: DebitMemoActor) =>
   a.canAccessSalary && m.status === "queued";
 
 export const canApproveDebitMemo = (m: Pick<DebitMemo, "status" | "prepared_by">, a: DebitMemoActor) =>
-  a.canApprove && m.status === "prepared" && m.prepared_by !== a.userId;
+  a.canApprove && m.status === "prepared" && (m.prepared_by !== a.userId || Boolean(a.canApproveOwn));
 
 export const canReturnDebitMemo = (m: Pick<DebitMemo, "status">, a: DebitMemoActor) =>
   a.canApprove && m.status === "prepared";

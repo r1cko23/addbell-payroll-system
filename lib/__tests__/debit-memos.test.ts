@@ -35,6 +35,10 @@ describe("debit memo steps", () => {
     expect(canApproveDebitMemo(prepared, melanie)).toBe(false);
     expect(canApproveDebitMemo(prepared, carizza)).toBe(true);
     expect(canApproveDebitMemo(memo({ status: "prepared", prepared_by: "car" }), carizza)).toBe(false);
+    // Admin and upper management may approve a memo they prepared themselves.
+    const admin = { userId: "adm", canAccessSalary: true, canApprove: true, canApproveOwn: true };
+    expect(canApproveDebitMemo(memo({ status: "prepared", prepared_by: "adm" }), admin)).toBe(true);
+    expect(canApproveDebitMemo(memo({ status: "queued", prepared_by: "adm" }), admin)).toBe(false);
     expect(canReturnDebitMemo(prepared, carizza)).toBe(true);
     expect(canVoidDebitMemo(memo({ status: "approved" }), carizza)).toBe(true);
     expect(canVoidDebitMemo(memo({ status: "awaiting_ref" }), carizza)).toBe(false);

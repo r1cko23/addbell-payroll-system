@@ -65,6 +65,7 @@ export default function DebitMemosPage() {
       userId: user?.id ?? "",
       canAccessSalary: canAccessSalaryInfo,
       canApprove: canApprovePayroll(role, canAccessSalaryInfo),
+      canApproveOwn: role === "admin" || role === "upper_management",
     }),
     [user?.id, role, canAccessSalaryInfo]
   );
@@ -322,7 +323,7 @@ export default function DebitMemosPage() {
                 Download debit memo
               </Button>
             </HStack>
-            {selected.status === "prepared" && selected.prepared_by === actor.userId && actor.canApprove && (
+            {selected.status === "prepared" && selected.prepared_by === actor.userId && actor.canApprove && !actor.canApproveOwn && (
               <BodySmall className="text-muted-foreground">You prepared this one, so someone else has to approve it.</BodySmall>
             )}
 

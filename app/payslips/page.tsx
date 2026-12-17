@@ -220,6 +220,8 @@ type AdjustmentRow = {
   id: string;
   description: string;
   amount: string;
+  /** Employee whose salary this line carries; submit_payroll_run rewrites tagged lines, so keep the tag. */
+  paidFor?: string;
 };
 
 function createDefaultAdjustmentRows(): AdjustmentRow[] {
@@ -238,13 +240,14 @@ function mergeAdjustmentRowsFromSaved(
         description?: string;
         reason?: string;
         amount?: number | string;
+        paid_for?: string;
       };
       const desc = String(L?.description ?? L?.reason ?? "").trim();
       const amt =
         L?.amount !== undefined && L?.amount !== null
           ? String(L.amount)
           : "0";
-      return { id: `adj-${i}`, description: desc, amount: amt };
+      return { id: `adj-${i}`, description: desc, amount: amt, ...(L?.paid_for ? { paidFor: L.paid_for } : {}) };
     });
   }
   if (
@@ -2060,6 +2063,7 @@ export default function PayslipsPage() {
         adjustment_lines: adjustmentRows.map((r) => ({
           description: r.description.trim(),
           amount: parseFloat(r.amount) || 0,
+          ...(r.paidFor ? { paid_for: r.paidFor } : {}),
         })),
       };
       if (allowanceTotal > 0) {

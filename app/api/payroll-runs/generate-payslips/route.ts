@@ -31,6 +31,7 @@ import { fetchHolidaysRange } from "@/lib/holidays/fetchHolidays";
 import { buildStoredEarningsBreakdown } from "@/lib/payroll-earnings-breakdown";
 import { resolveEmployeePosition } from "@/lib/payslip-display";
 import { applyAllStaleBundyAutoClockOutsForEmployees } from "@/lib/bundy-auto-clock-out";
+import { TYPED_PAYSLIP_COLUMNS, keepTypedPayslipFields, wasEditedInPayslipEditor } from "@/lib/payroll/keep-typed-payslip-fields";
 export { dynamic } from "@/lib/api-route-segment";
 
 type EmployeeRow = {
@@ -303,6 +304,14 @@ export async function POST(req: NextRequest) {
       approvedNdByEmployeeDate.set(employeeId, ndMap);
     });
 
+    // Keep what HR typed in the payslip editor; the delete below would lose it.
+    const { data: oldSlips, error: oldErr } = await admin
+      .from("payslips")
+      .select(TYPED_PAYSLIP_COLUMNS)
+      .eq("payroll_run_id", payroll_run_id);
+    if (oldErr) throw oldErr;
+    const oldByEmployee = new Map<string, any>(((oldSlips ?? []) as any[]).map((o) => [o.employee_id, o]));
+
     // Replace existing payslips for this run (draft regen).
     // Important: If RLS blocks this delete, we must fail; otherwise the UI will appear to "reuse cached" rows.
     const { error: deleteErr } = await admin
@@ -566,7 +575,7 @@ export async function POST(req: NextRequest) {
         statutory_gross: statutory?.gross ?? 0,
       };
 
-      inserts.push({
+      inserts.push(keepTypedPayslipFields({
         payroll_run_id,
         employee_id: e.id,
         period_start: cutoffStart,
@@ -580,7 +589,7 @@ export async function POST(req: NextRequest) {
         total_deductions: totalDeductions,
         net_pay: netPay,
         status: "draft",
-      });
+      }, oldByEmployee.get(e.id)));
     }
 
     if (inserts.length === 0) {
@@ -608,6 +617,7 @@ export async function POST(req: NextRequest) {
       runtime_env: process.env.NODE_ENV || "unknown",
       has_service_role: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
       generated: inserts.length,
+      kept_typed: inserts.filter((r) => wasEditedInPayslipEditor(oldByEmployee.get(r.employee_id)?.deductions_breakdown)).length,
       skipped: skipped.length > 0 ? skipped : undefined,
       diagnostics,
     });

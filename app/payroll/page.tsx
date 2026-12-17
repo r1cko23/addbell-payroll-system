@@ -675,7 +675,7 @@ export default function PayrollPage() {
       const skipped = Array.isArray(json?.skipped) ? json.skipped : [];
 
       toast.success(
-        `Generated ${json?.generated ?? 0} draft payslip(s). Skipped ${skipped.length}.${json?.generator_version ? ` [${json.generator_version}]` : ""}`
+        `Generated ${json?.generated ?? 0} draft payslip(s). Skipped ${skipped.length}.${json?.kept_typed ? ` Kept typed deductions and adjustments for ${json.kept_typed}.` : ""}${json?.generator_version ? ` [${json.generator_version}]` : ""}`
       );
 
       openRunDetail({ ...selectedRun, status: "processing" });

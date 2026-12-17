@@ -63,6 +63,7 @@ import { MetricCard } from "@/components/ui/metric-card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { askConfirm, askText } from "@/components/ui/confirm-dialog";
 import { EXPORTABLE_RUN_STATUSES } from "@/lib/payroll-export/build-payroll-run-template";
+import { paidThroughOthers, payrollNetTotal } from "@/lib/payroll/payroll-net-total";
 
 interface PayrollRun {
   id: string;
@@ -161,13 +162,13 @@ export default function PayrollPage() {
         .map(async (run: PayrollRun) => {
           const { data: slips } = await supabase
             .from("payslips")
-            .select("gross_pay, net_pay")
+            .select("gross_pay, net_pay, deductions_breakdown")
             .eq("payroll_run_id", run.id);
           return {
             ...run,
             payslip_count: slips?.length || 0,
             total_gross: slips?.reduce((s, p) => s + Number(p.gross_pay), 0) || 0,
-            total_net: slips?.reduce((s, p) => s + Number(p.net_pay), 0) || 0,
+            total_net: payrollNetTotal(slips ?? []),
           };
         })
     );
@@ -721,7 +722,7 @@ export default function PayrollPage() {
 
   async function approveRun() {
     if (!selectedRun) return;
-    const net = payslips.reduce((sum, p) => sum + Number(p.net_pay || 0), 0);
+    const net = payrollNetTotal(payslips);
     if (
       !(await askConfirm({
         title: "Approve and post this payroll?",
@@ -1128,7 +1129,12 @@ export default function PayrollPage() {
             <Card>
               <CardContent className="pt-6">
                 <BodySmall className="text-muted-foreground">Total Net Pay</BodySmall>
-                <p className="text-2xl font-bold mt-1 text-primary">₱{payslips.reduce((s, p) => s + Number(p.net_pay), 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</p>
+                <p className="text-2xl font-bold mt-1 text-primary">₱{payrollNetTotal(payslips).toLocaleString(undefined, { minimumFractionDigits: 2 })}</p>
+                {paidThroughOthers(payslips) > 0 && (
+                  <Caption className="mt-1 block text-muted-foreground">
+                    Salary paid through another employee&apos;s payslip (₱{paidThroughOthers(payslips).toLocaleString(undefined, { minimumFractionDigits: 2 })}) is counted once.
+                  </Caption>
+                )}
               </CardContent>
             </Card>
           </div>

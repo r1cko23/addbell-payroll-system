@@ -5,14 +5,17 @@
 import { calculateWeeklyPayroll } from "@/utils/payroll-calculator";
 import { sumRegularDayHours } from "./attendance-cutoff";
 
-/** Sum of Mon–Sat `regular` day hours × rate (matches PayslipDetailedBreakdown basic row). */
+/**
+ * Sum of Mon–Sat `regular` day hours × the hourly rate rounded to centavos, as the payslip editor's
+ * basic row does (HR, 2026-12-17: 48 h at ₱645/day is ₱3,870.24, from ₱80.63/h). Premiums use the exact rate.
+ */
 export function regularHoursBasicGross(
   attendanceData: any[],
   ratePerHour: number
 ): number {
   if (ratePerHour <= 0 || !Array.isArray(attendanceData)) return 0;
   const regularHours = sumRegularDayHours(attendanceData);
-  return Math.round(regularHours * ratePerHour * 100) / 100;
+  return Math.round(regularHours * (Math.round(ratePerHour * 100) / 100) * 100) / 100;
 }
 
 /** Full weekly gross including premiums (OT, holiday, ND, etc.). */
@@ -39,6 +42,8 @@ export function resolveCutoffGrossPay(
     return 0;
   }
   const basicGross = regularHoursBasicGross(attendanceData, ratePerHour);
-  const fullGross = computeWeeklyGrossFromAttendance(attendanceData, ratePerHour);
+  // The calculator pays basic at the exact rate; move it onto the rounded-rate basic like the editor.
+  const exactBasic = Math.round(sumRegularDayHours(attendanceData) * ratePerHour * 100) / 100;
+  const fullGross = computeWeeklyGrossFromAttendance(attendanceData, ratePerHour) + (basicGross - exactBasic);
   return Math.round(Math.max(basicGross, fullGross) * 100) / 100;
 }

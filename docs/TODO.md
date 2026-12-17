@@ -10,6 +10,7 @@ Owner: **Claude** = code or SQL a session can do (production SQL still needs the
 
 ## Next
 
+- **Rebuild rounds monthly-rate gross differently** (Claude). Build register works out monthly-rate gross a few centavos lower than the payslip editor (e.g. 3,870.00 vs 3,870.24); make the two agree.
 25. **Check names the 13th month run can't find** (You). Uploading HR's 13th month sheet (now on Payout runs → 13th month) matched 69 of 88 rows to the app. Not found (no SIL cash) include active staff spelled differently in the sheet: Mendez Juan Paolo (app: John Paulo), Rosela Reynald (app: Reynold), Kevin Pablo (app: Keven). Fix the spelling in either place, or they're left out of the BDO file and paid by hand.
 
 ## Decisions for HR / payroll (You)
@@ -29,6 +30,7 @@ Owner: **Claude** = code or SQL a session can do (production SQL still needs the
 
 ## Done
 
+- 2026-12-17 Operations managers with salary access (only 2024-008 today) can save payslips; before, Save changed nothing and showed "Cannot coerce the result to a single JSON object" (`20261217130000_payslips_operations_manager_edit.sql`, applied in production). A blocked save now says so plainly. Dec 9–15 run: three monthly-rate payslips lost centavos on a rebuild (generator rounds gross differently from the payslip editor) and were put back to HR's figures; total 69,996.35.
 - 2026-12-17 2023-001's salary is paid through 2025-004's BDO account: `employees.salary_paid_to`; Submit for approval adds her net pay to his payslip as a tagged adjustment line and the debit memo leaves her out (`20261217120000_salary_paid_to.sql`, applied in production). HR no longer types that line. Dec 9–15 run matched to HR's corrected Excel (one adjustment fixed); BDO total 66,933.85. No UI to set `salary_paid_to` yet (SQL only).
 - 2026-12-17 Build register keeps what HR typed in the payslip editor (vale, loans, government overrides, adjustment lines, allowances); only hours and gross are recomputed and net follows (`lib/payroll/keep-typed-payslip-fields.ts`).
 - 2026-12-17 SIL year 2027 starts Dec 9, 2026 (HR: 2026 SIL was paid out at the Dec 8 cutoff). SIL dates from Dec 9 count against 2027's 5 days; everyone is back to 5 (two pending Dec 23 requests hold 1 each). `SIL_YEAR_START` in `lib/sil-balance.ts`; add the next year's start there if HR moves the 2028 reset too. Payout runs' default year stays the calendar year.

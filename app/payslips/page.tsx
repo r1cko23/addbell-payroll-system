@@ -2353,6 +2353,8 @@ export default function PayslipsPage() {
 
         if (error) {
           console.error("Error updating payslip:", error);
+          // PGRST116: the update matched no row it may change (row-level security), so nothing was saved.
+          if (error.code === "PGRST116") throw new Error("Not saved: your role can't edit this payslip.");
           throw error;
         }
         console.log("Payslip updated successfully:", updatedData);

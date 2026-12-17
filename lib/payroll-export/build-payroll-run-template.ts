@@ -481,9 +481,11 @@ export function fitTemplateColumnWidths(
     const headers = headerTexts(c);
     const longestWord = Math.max(0, ...headers.flatMap((h) => h.split(/\s+/)).map((w) => w.length));
     const headerThird = Math.max(0, ...headers.map((h) => Math.ceil(h.length / 3)));
-    const content = Math.max(dataLen, longestWord, headerThird);
+    // Headers are bold caps; Excel and Numbers draw them about a third wider than a plain character.
+    const headerWidth = Math.ceil(Math.max(longestWord, headerThird) * 1.35);
+    const content = Math.max(dataLen, headerWidth);
     if (content === 0) return { key: col.key, wch: 3 };
-    return { key: col.key, wch: content + 2 };
+    return { key: col.key, wch: content + 3 };
   });
 }
 

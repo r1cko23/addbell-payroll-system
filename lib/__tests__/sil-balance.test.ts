@@ -1,4 +1,4 @@
-import { computeSilBalance, silDaysInYear, type SilLeaveRow } from "@/lib/sil-balance";
+import { computeSilBalance, currentSilYear, silDaysInYear, silYearOf, type SilLeaveRow } from "@/lib/sil-balance";
 
 function leave(over: Partial<SilLeaveRow>): SilLeaveRow {
   return {
@@ -53,16 +53,31 @@ describe("SIL balance from leave requests", () => {
 
   test("new year resets: Dec→Jan leave splits by date", () => {
     const row = leave({
-      start_date: "2026-12-31",
-      selected_dates: ["2026-12-31", "2027-01-04"],
+      start_date: "2027-12-31",
+      selected_dates: ["2027-12-31", "2028-01-04"],
       total_days: 2,
     });
-    expect(silDaysInYear(row, "2026")).toBe(1);
-    expect(computeSilBalance([row], "2027").available).toBe(4);
+    expect(silDaysInYear(row, "2027")).toBe(1);
+    expect(computeSilBalance([row], "2028").available).toBe(4);
   });
 
   test("never below zero", () => {
     const dates = ["2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09", "2026-01-12"];
     expect(computeSilBalance([leave({ selected_dates: dates })], "2026").available).toBe(0);
+  });
+
+  test("2027 SIL year starts Dec 9, 2026 (2026 SIL paid at the Dec 8 cutoff)", () => {
+    expect(silYearOf("2026-12-08")).toBe("2026");
+    expect(silYearOf("2026-12-09")).toBe("2027");
+    expect(silYearOf("2027-12-31")).toBe("2027");
+    expect(currentSilYear(new Date("2026-12-17T01:00:00Z"))).toBe("2027");
+    const b = computeSilBalance(
+      [leave({ status: "pending", start_date: "2026-12-23", selected_dates: ["2026-12-23"] })],
+      "2027"
+    );
+    expect(b).toMatchObject({ pending: 1, available: 4 });
+    const row = leave({ start_date: "2026-12-08", selected_dates: ["2026-12-08", "2026-12-09"], total_days: 2 });
+    expect(silDaysInYear(row, "2026")).toBe(1);
+    expect(silDaysInYear(row, "2027")).toBe(1);
   });
 });

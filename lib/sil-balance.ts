@@ -2,6 +2,7 @@
  * SIL balance, computed from leave requests (no stored counter to drift).
  * Policy (HR, 2026-11-12): 5 days per calendar year (Jan–Dec), full 5 from day one,
  * unused days expire at year end.
+ * HR, 2026-12-17: 2026 SIL was paid out at the Dec 8 cutoff, so the 2027 SIL year starts Dec 9, 2026.
  */
 
 import { SIL_ANNUAL_ALLOTMENT } from "@/lib/employee-sil-display";
@@ -28,6 +29,20 @@ export type SilLeaveRow = {
 export const SIL_LEAVE_COLUMNS =
   "employee_id, leave_type, status, start_date, total_days, selected_dates, half_day_dates";
 
+/** SIL years that don't start on Jan 1. */
+const SIL_YEAR_START: Record<string, string> = { "2027": "2026-12-09" };
+
+/** First day (YYYY-MM-DD) of SIL year `year`. */
+export function silYearStart(year: string | number): string {
+  return SIL_YEAR_START[String(year)] ?? `${year}-01-01`;
+}
+
+/** The SIL year a leave date (YYYY-MM-DD) counts against. */
+export function silYearOf(ymd: string): string {
+  const next = String(Number(ymd.slice(0, 4)) + 1);
+  return ymd >= silYearStart(next) ? next : ymd.slice(0, 4);
+}
+
 const APPROVED = "approved_by_hr";
 const PENDING_STATUSES = new Set(["pending", "approved_by_pm", "approved_by_manager"]);
 
@@ -35,12 +50,12 @@ const PENDING_STATUSES = new Set(["pending", "approved_by_pm", "approved_by_mana
 export function silDaysInYear(row: SilLeaveRow, year: string): number {
   const dates = Array.isArray(row.selected_dates) ? (row.selected_dates as string[]) : [];
   if (dates.length === 0) {
-    // Old rows without selected dates: whole request goes to its start year.
-    return row.start_date?.startsWith(year) ? Number(row.total_days) || 0 : 0;
+    // Old rows without selected dates: whole request goes to its start date's SIL year.
+    return row.start_date && silYearOf(row.start_date) === year ? Number(row.total_days) || 0 : 0;
   }
   const halfDays = new Set(Array.isArray(row.half_day_dates) ? (row.half_day_dates as string[]) : []);
   return dates
-    .filter((d) => d.startsWith(year))
+    .filter((d) => silYearOf(d) === year)
     .reduce((sum, d) => sum + (halfDays.has(d) ? 0.5 : 1), 0);
 }
 
@@ -74,7 +89,7 @@ export function computeSilBalance(rows: SilLeaveRow[], year: string): SilBalance
 }
 
 export function currentSilYear(now: Date = new Date()): string {
-  return getManilaTodayYmd(now).slice(0, 4);
+  return silYearOf(getManilaTodayYmd(now));
 }
 
 /** Loads this year's SIL balance for each employee id (server-side; batched `.in()`). */
@@ -89,8 +104,8 @@ export async function fetchSilBalances(
       .select(SIL_LEAVE_COLUMNS)
       .in("employee_id", ids)
       // Rows starting before the year can still hold dates in it (Dec→Jan leave).
-      .gte("end_date", `${year}-01-01`)
-      .lte("start_date", `${year}-12-31`)
+      .gte("end_date", silYearStart(year))
+      .lt("start_date", silYearStart(Number(year) + 1))
   );
   if (error) throw new Error(error.message);
   const byEmployee = new Map<string, SilLeaveRow[]>();

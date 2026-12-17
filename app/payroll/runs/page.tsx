@@ -19,7 +19,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { dbPageWrapper } from "@/lib/dashboard-ui";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/utils/format";
-import { SIL_LEAVE_COLUMNS, currentSilYear, type SilLeaveRow } from "@/lib/sil-balance";
+import { SIL_LEAVE_COLUMNS, silYearStart, type SilLeaveRow } from "@/lib/sil-balance";
+import { getManilaTodayYmd } from "@/lib/bundy-business-day";
 import { parseThirteenthMonthWorkbook, type AppEmployee } from "@/lib/year-end-payout";
 import {
   PAYOUT_RUN_KIND_LABELS,
@@ -64,7 +65,7 @@ export default function PayoutRunsPage() {
   const [busy, setBusy] = useState<string | null>(null);
 
   const [kind, setKind] = useState<PayoutRunKind>("thirteenth_month");
-  const [year, setYear] = useState(currentSilYear());
+  const [year, setYear] = useState(getManilaTodayYmd().slice(0, 4));
   const [sheetFile, setSheetFile] = useState<File | null>(null);
   const [bonusName, setBonusName] = useState("");
 
@@ -192,8 +193,8 @@ export default function PayoutRunsPage() {
         const { data: leaves, error } = await supabase
           .from("leave_requests")
           .select(SIL_LEAVE_COLUMNS)
-          .gte("end_date", `${y}-01-01`)
-          .lte("start_date", `${y}-12-31`);
+          .gte("end_date", silYearStart(y))
+          .lt("start_date", silYearStart(y + 1));
         if (error) throw new Error(`Couldn't load leave: ${error.message}`);
         newLines = silConversionLines(employees, (leaves ?? []) as SilLeaveRow[], y);
       }

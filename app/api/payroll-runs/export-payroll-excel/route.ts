@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { verifyAdminOrHrAccess } from "@/lib/api-helpers";
 import XLSX from "xlsx-js-style";
 import { BRAND, brandArgb } from "@/lib/brand";
-import { buildPayrollRunTemplateTable, fitTemplateColumnWidths } from "@/lib/payroll-export/build-payroll-run-template";
+import { buildPayrollRunTemplateTable, fitTemplateColumnWidths, EXPORTABLE_RUN_STATUSES, markNotFinal } from "@/lib/payroll-export/build-payroll-run-template";
 import { fetchHolidaysRange } from "@/lib/holidays/fetchHolidays";
 export { dynamic } from "@/lib/api-route-segment";
 
@@ -81,11 +81,8 @@ export async function POST(req: NextRequest) {
       .single();
     if (runErr) throw runErr;
     if (!run) return NextResponse.json({ error: "Payroll run not found" }, { status: 404 });
-    if (String(run.status) !== "finalized") {
-      return NextResponse.json(
-        { error: "Finalize the payroll run before exporting this payroll Excel." },
-        { status: 400 }
-      );
+    if (!EXPORTABLE_RUN_STATUSES.has(String(run.status))) {
+      return NextResponse.json({ error: "Build the payslips before exporting." }, { status: 400 });
     }
 
     const cutoffStart = String(run.cutoff_start);
@@ -113,7 +110,7 @@ export async function POST(req: NextRequest) {
       (allowanceRows || []).map((row: any) => [row.employee_id, row])
     );
 
-    const table = buildPayrollRunTemplateTable({
+    const table = markNotFinal(buildPayrollRunTemplateTable({
       run: {
         cutoff_start: cutoffStart,
         cutoff_end: cutoffEnd,
@@ -125,7 +122,7 @@ export async function POST(req: NextRequest) {
       })) as any[],
       slips: (slips || []) as any[],
       cutoffAllowancesByEmployee,
-    });
+    }), String(run.status));
 
     const columns = table.columns;
     const aoa: any[][] = [...table.headerRows, ...table.dataRows];

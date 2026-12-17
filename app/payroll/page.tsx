@@ -62,6 +62,7 @@ import { BdoCreditFilePanel } from "@/components/payroll/BdoCreditFilePanel";
 import { MetricCard } from "@/components/ui/metric-card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { askConfirm, askText } from "@/components/ui/confirm-dialog";
+import { EXPORTABLE_RUN_STATUSES } from "@/lib/payroll-export/build-payroll-run-template";
 
 interface PayrollRun {
   id: string;
@@ -830,8 +831,8 @@ export default function PayrollPage() {
 
   async function exportPayrollExcel() {
     if (!selectedRun) return;
-    if (selectedRun.status !== "finalized") {
-      toast.error("Finalize the payroll run before exporting payroll excel.");
+    if (!EXPORTABLE_RUN_STATUSES.has(selectedRun.status)) {
+      toast.error("Build the payslips before exporting.");
       return;
     }
     try {
@@ -846,7 +847,7 @@ export default function PayrollPage() {
       }
       const blob = await res.blob();
       const cutoffLabel = `${selectedRun.cutoff_start}_to_${selectedRun.cutoff_end}`;
-      const fileName = `payroll_${cutoffLabel}.xlsx`;
+      const fileName = `payroll_${cutoffLabel}${selectedRun.status === "finalized" ? "" : "_for_approval"}.xlsx`;
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -863,8 +864,8 @@ export default function PayrollPage() {
 
   async function exportPayrollPdf() {
     if (!selectedRun) return;
-    if (selectedRun.status !== "finalized") {
-      toast.error("Finalize the payroll run before exporting payroll pdf.");
+    if (!EXPORTABLE_RUN_STATUSES.has(selectedRun.status)) {
+      toast.error("Build the payslips before exporting.");
       return;
     }
 
@@ -889,7 +890,7 @@ export default function PayrollPage() {
         dataRows: table.dataRows,
         colorGroups: table.colorGroups,
       });
-      const fileName = `payroll_${selectedRun.cutoff_start}_to_${selectedRun.cutoff_end}.pdf`;
+      const fileName = `payroll_${selectedRun.cutoff_start}_to_${selectedRun.cutoff_end}${selectedRun.status === "finalized" ? "" : "_for_approval"}.pdf`;
       doc.save(fileName);
       toast.success("Payroll PDF exported.");
     } catch (error: any) {
@@ -1291,18 +1292,25 @@ export default function PayrollPage() {
           </CardSection>
             </TabsContent>
             <TabsContent value="downloads" id="cutoff-downloads" className="space-y-3">
-              <CardSection title="Downloads" description="Available after this cutoff is finalized.">
+              <CardSection
+                title="Downloads"
+                description={
+                  selectedRun.status === "finalized"
+                    ? "Final payroll register and bank file."
+                    : "Check the payroll register before approving; it's marked not final. The bank file opens after approval."
+                }
+              >
                 <HStack gap="2" className="flex-wrap">
                   <Button
                     variant="outline"
-                    disabled={selectedRun.status !== "finalized"}
+                    disabled={!EXPORTABLE_RUN_STATUSES.has(selectedRun.status)}
                     onClick={exportPayrollPdf}
                   >
                     Payroll PDF
                   </Button>
                   <Button
                     variant="outline"
-                    disabled={selectedRun.status !== "finalized"}
+                    disabled={!EXPORTABLE_RUN_STATUSES.has(selectedRun.status)}
                     onClick={exportPayrollExcel}
                   >
                     Payroll Excel

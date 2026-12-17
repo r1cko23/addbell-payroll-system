@@ -486,3 +486,15 @@ export function fitTemplateColumnWidths(
     return { key: col.key, wch: content + 2 };
   });
 }
+
+/** Run statuses whose register can be exported: built payslips, waiting for approval, or final. */
+export const EXPORTABLE_RUN_STATUSES = new Set(["processing", "submitted", "finalized"]);
+
+/** Labels a register that isn't approved yet so a preview can't pass as the final payroll. */
+export function markNotFinal(table: PayrollRunTemplateTable, status: string): PayrollRunTemplateTable {
+  if (status === "finalized") return table;
+  const subtitle = `${table.subtitle} (FOR APPROVAL, NOT FINAL)`;
+  const headerRows = table.headerRows.map((r) => [...r]);
+  headerRows[1][3] = subtitle;
+  return { ...table, subtitle, headerRows };
+}

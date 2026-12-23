@@ -125,10 +125,11 @@ export async function middleware(req: NextRequest) {
             { userId: user.id, employeeId: userRecord.employee_id ?? null }
           );
 
-          // Admin assistants only use the fund request queue
+          // Admin assistants only use the fund request queue and view purchase orders
           if (
             userRecord.role === "admin_assistant" &&
-            !pathname.startsWith("/fund-request")
+            !pathname.startsWith("/fund-request") &&
+            !pathname.startsWith("/purchase-order")
           ) {
             const redirectUrl = req.nextUrl.clone();
             redirectUrl.pathname = "/fund-request";
@@ -144,6 +145,7 @@ export async function middleware(req: NextRequest) {
               "/timesheet",
               "/time-entries",
               "/failure-to-log-approval",
+              "/purchase-order",
             ];
             const isAllowedPath = allowedPaths.some((path) =>
               pathname.startsWith(path)

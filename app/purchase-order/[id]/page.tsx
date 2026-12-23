@@ -1,282 +1,253 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { flushSync } from "react-dom";
 import { format } from "date-fns";
+import { Loader2, Pencil, Printer } from "lucide-react";
+import { toast } from "sonner";
 import { DashboardLayout } from "@/components/DashboardLayout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PurchaseOrderPrint } from "@/components/PurchaseOrderPrint";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
-import { usePermissions } from "@/lib/hooks/usePermissions";
-import { FOR_COMPLETION_OF_DETAILS, internalPoLinkLabel } from "@/lib/purchase-order-job-fill";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { bustCache } from "@/lib/cache-client";
 import { dbPageWrapper } from "@/lib/dashboard-ui";
+import { usePermissions } from "@/lib/hooks/usePermissions";
+import { printPurchaseOrder } from "@/lib/print-purchase-order";
+import { purchaseOrderChanges } from "@/lib/purchase-order-changes";
+import { FOR_COMPLETION_OF_DETAILS, internalPoLinkLabel } from "@/lib/purchase-order-job-fill";
+import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import type { PurchaseOrder } from "@/types/purchase-order";
 
-interface PODetail {
+type POVersion = {
+  version_no: number;
+  document: PurchaseOrder;
+  created_by_name: string;
+  created_at: string;
+};
+
+type PODetail = {
   id: string;
   po_number: string;
-  po_date: string;
-  po_date_text: string | null;
   status: string;
-  subtotal: number;
-  vat_amount: number;
-  total_amount: number;
-  requisitioner: string | null;
-  requested_by: string | null;
-  prepared_by: string | null;
-  reviewed_by: string | null;
-  approved_by: string | null;
-  approved_by_title: string | null;
-  project_title: string | null;
-  deliver_to: string | null;
-  payment_terms: string[] | null;
-  vendor_snapshot: Record<string, string> | null;
-  company_snapshot: Record<string, string> | null;
   created_at: string;
-  vendors: { name: string; contact_person: string | null; tin: string | null; address: string | null; phone: string | null; email: string | null } | null;
-  projects: { name: string; code: string; site_address: string | null } | null;
+  current_version: number;
   masterlist_link_status: "linked" | "needs_review" | null;
   masterlist_link_note: string | null;
-}
-
-interface POItem {
-  id: string;
-  line_no: number;
-  description: string;
-  quantity: number;
-  qty_text: string | null;
-  unit: string | null;
-  unit_price: number;
-  line_total: number;
-}
+  purchase_order_versions: POVersion[];
+};
 
 const STATUS_COLORS: Record<string, "default" | "secondary" | "destructive"> = {
   draft: "secondary", approved: "default", posted: "default", cancelled: "destructive",
 };
 
 export default function PurchaseOrderDetailPage() {
-  const params = useParams();
+  const id = useParams()?.id as string;
   const supabase = createClient();
   const { canRead, canUpdate, loading: permissionsLoading } = usePermissions();
-  const [po, setPo] = useState<PODetail | null>(null);
-  const [items, setItems] = useState<POItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [acting, setActing] = useState(false);
   const canReadPurchaseOrders = canRead("purchase_orders");
-  const canManageStatus = canUpdate("purchase_orders");
+  const canManage = canUpdate("purchase_orders");
+  const printRef = useRef<HTMLDivElement>(null);
+  const [po, setPo] = useState<PODetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [acting, setActing] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  const [shownVersion, setShownVersion] = useState<number | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const { data, error } = await supabase
+      .from("purchase_orders")
+      .select("id, po_number, status, created_at, current_version, masterlist_link_status, masterlist_link_note, purchase_order_versions ( version_no, document, created_by_name, created_at )")
+      .eq("id", id)
+      .maybeSingle();
+    setLoadFailed(!!error);
+    setPo((data as unknown as PODetail) ?? null);
+    setLoading(false);
+  }, [id, supabase]);
 
   useEffect(() => {
-    const id = params?.id as string;
-    if (!id) return;
-    (async () => {
-      const [poRes, itemsRes] = await Promise.all([
-        supabase.from("purchase_orders").select("*, vendors ( name, contact_person, tin, address, phone, email ), projects ( name, code, site_address )").eq("id", id).single(),
-        supabase.from("purchase_order_items").select("*").eq("purchase_order_id", id).order("line_no"),
-      ]);
-      if (!poRes.error && poRes.data) setPo(poRes.data as PODetail);
-      if (!itemsRes.error && itemsRes.data) setItems(itemsRes.data as POItem[]);
-      setLoading(false);
-    })();
-  }, [params?.id, supabase]);
+    if (id && canReadPurchaseOrders) void load();
+  }, [id, canReadPurchaseOrders, load]);
 
   const handleStatusChange = async (newStatus: string) => {
-    if (!canManageStatus) {
-      toast.error("You only have view access to purchase orders.");
-      return;
-    }
     if (!po) return;
     setActing(true);
-    const { error } = await supabase.from("purchase_orders").update({ status: newStatus, updated_at: new Date().toISOString() } as never).eq("id", po.id);
-    if (error) { toast.error("Failed to update status."); } else {
+    // Ask for the row back: an update that row-level security blocks returns no error, only no row.
+    const { data, error } = await supabase
+      .from("purchase_orders")
+      .update({ status: newStatus, updated_at: new Date().toISOString() } as never)
+      .eq("id", po.id)
+      .select("id");
+    if (error || !data?.length) {
+      toast.error("Couldn't update the status. Please try again.");
+    } else {
       toast.success(`PO status updated to ${newStatus}.`);
-      setPo((prev) => prev ? { ...prev, status: newStatus } : prev);
+      setPo((prev) => (prev ? { ...prev, status: newStatus } : prev));
+      void bustCache();
     }
     setActing(false);
   };
 
-  if (permissionsLoading || loading) return <DashboardLayout><div className="animate-pulse h-8 w-48 bg-muted rounded" /></DashboardLayout>;
-  if (!canReadPurchaseOrders) return (
+  const message = (body: React.ReactNode) => (
     <DashboardLayout>
       <div className="space-y-4">
-        <Link href="/purchase-order" className="text-muted-foreground hover:text-foreground text-sm">← Back</Link>
-        <p className="text-muted-foreground">You do not have access to view purchase orders.</p>
-      </div>
-    </DashboardLayout>
-  );
-  if (!po) return (
-    <DashboardLayout>
-      <div className="space-y-4">
-        <Link href="/purchase-order" className="text-muted-foreground hover:text-foreground text-sm">← Back</Link>
-        <p className="text-destructive">Purchase order not found.</p>
+        <Link href="/purchase-order" className="text-muted-foreground hover:text-foreground text-sm">← Back to purchase orders</Link>
+        {body}
       </div>
     </DashboardLayout>
   );
 
-  const vendorInfo = po.vendor_snapshot?.name ? po.vendor_snapshot : (po.vendors ? { name: po.vendors.name, contactPerson: po.vendors.contact_person ?? "", tin: po.vendors.tin ?? "", address: po.vendors.address ?? "", phone: po.vendors.phone ?? "", email: po.vendors.email ?? "" } : null);
+  if (permissionsLoading || (canReadPurchaseOrders && loading)) {
+    return <DashboardLayout><div className="animate-pulse h-8 w-48 bg-muted rounded" /></DashboardLayout>;
+  }
+  if (!canReadPurchaseOrders) return message(<p className="text-muted-foreground">You do not have access to view purchase orders.</p>);
+  if (loadFailed) {
+    return message(
+      <div role="alert" className="space-y-3">
+        <p className="text-destructive">Couldn&apos;t load this purchase order.</p>
+        <Button variant="outline" onClick={() => void load()}>Try again</Button>
+      </div>
+    );
+  }
+  const versions = [...(po?.purchase_order_versions ?? [])].sort((a, b) => b.version_no - a.version_no);
+  const shown = versions.find((v) => v.version_no === (shownVersion ?? po?.current_version));
+  if (!po || !shown) return message(<p className="text-destructive">Purchase order not found.</p>);
+
+  const isCurrent = shown.version_no === po.current_version;
+
+  const handlePrint = async () => {
+    if (!printRef.current) return;
+    flushSync(() => setPrinting(true)); // re-renders the "Print:" time before the page is copied
+    try {
+      await printPurchaseOrder(printRef.current, { poNumber: po.po_number, vendorName: shown.document.vendor.name });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't open the print dialog. Please try again.");
+    } finally {
+      setPrinting(false);
+    }
+  };
 
   return (
     <DashboardLayout>
-      <div className={cn("w-full max-w-4xl", dbPageWrapper)}>
-        <Link href="/purchase-order" className="text-muted-foreground hover:text-foreground text-sm">← Back to Purchase Orders</Link>
+      <div className={cn("w-full min-w-0", dbPageWrapper)}>
+        <Link href="/purchase-order" className="text-muted-foreground hover:text-foreground text-sm">← Back to purchase orders</Link>
 
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h1 className="text-2xl font-bold tracking-tight font-mono">{po.po_number}</h1>
             <p className="text-sm text-muted-foreground mt-1">
               Created {format(new Date(po.created_at), "MMMM d, yyyy")}
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <Badge variant={STATUS_COLORS[po.status] ?? "secondary"} className="text-sm capitalize">{po.status}</Badge>
-            {internalPoLinkLabel({
-              masterlist_link_status: po.masterlist_link_status,
-              masterlist_link_note: po.masterlist_link_note,
-            }) === FOR_COMPLETION_OF_DETAILS ? (
-              <Badge variant="outline" className="text-sm">
-                {FOR_COMPLETION_OF_DETAILS}
-              </Badge>
+            {internalPoLinkLabel(po) === FOR_COMPLETION_OF_DETAILS ? (
+              <Badge variant="outline" className="text-sm">{FOR_COMPLETION_OF_DETAILS}</Badge>
             ) : null}
-            {canManageStatus && po.status === "draft" && (
-              <Button size="sm" onClick={() => handleStatusChange("approved")} disabled={acting}>
-                {acting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Approve"}
+            {isCurrent && po.status !== "cancelled" ? (
+              <Button size="sm" variant="outline" onClick={() => void handlePrint()} disabled={printing}>
+                {printing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Printer className="mr-2 h-4 w-4" />}
+                Print or save PDF
               </Button>
-            )}
-            {canManageStatus && po.status === "approved" && (
-              <Button size="sm" onClick={() => handleStatusChange("posted")} disabled={acting}>
-                {acting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Post to Costs"}
-              </Button>
-            )}
-            {canManageStatus && (po.status === "draft" || po.status === "approved") && (
-              <Button size="sm" variant="destructive" onClick={() => handleStatusChange("cancelled")} disabled={acting}>
-                Cancel PO
-              </Button>
-            )}
+            ) : null}
+            {canManage && po.status !== "cancelled" ? (
+              <>
+                <Button size="sm" variant="outline" asChild>
+                  <Link href={`/purchase-order?edit=${po.id}`}><Pencil className="mr-2 h-4 w-4" />Edit</Link>
+                </Button>
+                {po.status === "draft" ? (
+                  <Button size="sm" onClick={() => void handleStatusChange("approved")} disabled={acting}>Approve</Button>
+                ) : null}
+                {po.status === "approved" ? (
+                  <Button size="sm" onClick={() => void handleStatusChange("posted")} disabled={acting}>Post to costs</Button>
+                ) : null}
+                {po.status !== "posted" ? (
+                  <Button size="sm" variant="destructive" onClick={() => void handleStatusChange("cancelled")} disabled={acting}>Cancel PO</Button>
+                ) : null}
+              </>
+            ) : null}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <Card>
-            <CardHeader><CardTitle className="text-base">Project & Delivery</CardTitle></CardHeader>
-            <CardContent className="space-y-3 text-sm">
-              <div>
-                <span className="text-muted-foreground text-xs">Project</span>
-                <p className="font-medium">{po.projects ? `${po.projects.code} — ${po.projects.name}` : po.project_title || "—"}</p>
-                {po.projects?.site_address && <p className="text-muted-foreground">{po.projects.site_address}</p>}
-                {internalPoLinkLabel({
-                  masterlist_link_status: po.masterlist_link_status,
-                  masterlist_link_note: po.masterlist_link_note,
-                }) === FOR_COMPLETION_OF_DETAILS ? (
-                  <p className="text-muted-foreground mt-1">
-                    No client P.O. linked yet. When the project exists on Projects, this PO can be linked.
-                  </p>
-                ) : null}
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
+          <div className="min-w-0 space-y-3">
+            {!isCurrent ? (
+              <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                <p>Version {shown.version_no} was replaced by version {po.current_version}. It is view only.</p>
+                <Button size="sm" variant="outline" onClick={() => setShownVersion(null)}>Show version {po.current_version}</Button>
               </div>
-              <div>
-                <span className="text-muted-foreground text-xs">Deliver to</span>
-                <p>{po.deliver_to || "—"}</p>
-              </div>
-              <div>
-                <span className="text-muted-foreground text-xs">PO date</span>
-                <p>{po.po_date_text || format(new Date(po.po_date), "MMM d, yyyy")}</p>
-              </div>
-              <div>
-                <span className="text-muted-foreground text-xs">Requisitioner</span>
-                <p>{po.requisitioner || "—"}</p>
-              </div>
-            </CardContent>
-          </Card>
+            ) : null}
+            <Card className={cn("min-w-0", !isCurrent && "print:hidden")}>
+              <CardContent className="overflow-x-auto pt-6">
+                <div className="relative mx-auto w-[186mm] overflow-hidden rounded-md border shadow-sm">
+                  <div ref={printRef}>
+                    <PurchaseOrderPrint data={{
+                      ...shown.document,
+                      version: shown.version_no,
+                      printTimestamp: isCurrent ? new Date().toISOString() : shown.document.printTimestamp,
+                    }} />
+                  </div>
+                  {!isCurrent ? (
+                    <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                      <span className="-rotate-[30deg] text-7xl font-bold uppercase tracking-widest text-red-600/20">Superseded</span>
+                    </div>
+                  ) : null}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
 
           <Card>
-            <CardHeader><CardTitle className="text-base">Vendor</CardTitle></CardHeader>
-            <CardContent className="space-y-3 text-sm">
-              {vendorInfo ? (
-                <>
-                  <p className="font-medium">{vendorInfo.name}</p>
-                  {vendorInfo.contactPerson && <p className="text-muted-foreground">Contact: {vendorInfo.contactPerson}</p>}
-                  {vendorInfo.tin && <p className="text-muted-foreground">TIN: {vendorInfo.tin}</p>}
-                  {vendorInfo.address && <p>{vendorInfo.address}</p>}
-                  <div className="flex gap-4">
-                    {vendorInfo.phone && <p>{vendorInfo.phone}</p>}
-                    {vendorInfo.email && <p>{vendorInfo.email}</p>}
-                  </div>
-                </>
-              ) : <p className="text-muted-foreground">No vendor info</p>}
+            <CardHeader><CardTitle className="text-base">Versions</CardTitle></CardHeader>
+            <CardContent>
+              <ol className="space-y-5">
+                {versions.map((v, i) => {
+                  const previous = versions[i + 1];
+                  const active = v.version_no === shown.version_no;
+                  return (
+                    <li key={v.version_no} className="space-y-2 text-sm">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium">Version {v.version_no}</span>
+                          <Badge variant={v.version_no === po.current_version ? "default" : "outline"} className="text-xs">
+                            {v.version_no === po.current_version ? "Current" : "View only"}
+                          </Badge>
+                        </div>
+                        {active ? (
+                          <span className="text-xs text-muted-foreground">Showing</span>
+                        ) : (
+                          <Button size="sm" variant="ghost" aria-label={`View version ${v.version_no}`} onClick={() => setShownVersion(v.version_no)}>View</Button>
+                        )}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {format(new Date(v.created_at), "MMM d, yyyy 'at' h:mm a")}
+                        {v.created_by_name ? ` by ${v.created_by_name}` : ""}
+                      </p>
+                      {previous ? (
+                        <ul className="space-y-2" aria-label={`Changes in version ${v.version_no}`}>
+                          {purchaseOrderChanges(previous.document, v.document).map((change, n) => (
+                            <li key={n} className="rounded-md bg-muted/40 px-3 py-2">
+                              <p className="font-medium">{change.label}</p>
+                              <p className="break-words text-muted-foreground">Was: {change.before}</p>
+                              <p className="break-words">Now: {change.after}</p>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-muted-foreground">Original purchase order</p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
             </CardContent>
           </Card>
         </div>
-
-        <Card>
-          <CardHeader><CardTitle className="text-base">Line Items</CardTitle></CardHeader>
-          <CardContent className="p-0">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 border-b">
-                <tr>
-                  <th className="px-4 py-2 text-left font-medium w-12">#</th>
-                  <th className="px-4 py-2 text-left font-medium">Description</th>
-                  <th className="px-4 py-2 text-right font-medium w-24">Qty</th>
-                  <th className="px-4 py-2 text-right font-medium w-32">Unit Price</th>
-                  <th className="px-4 py-2 text-right font-medium w-32">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.length === 0 ? (
-                  <tr><td colSpan={5} className="px-4 py-6 text-center text-muted-foreground">No line items</td></tr>
-                ) : items.map((item) => (
-                  <tr key={item.id} className="border-b last:border-0">
-                    <td className="px-4 py-2">{item.line_no}</td>
-                    <td className="px-4 py-2">{item.description}</td>
-                    <td className="px-4 py-2 text-right tabular-nums">{item.qty_text || item.quantity}</td>
-                    <td className="px-4 py-2 text-right tabular-nums">₱{Number(item.unit_price).toLocaleString()}</td>
-                    <td className="px-4 py-2 text-right tabular-nums font-medium">₱{Number(item.line_total).toLocaleString()}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot className="border-t">
-                <tr>
-                  <td colSpan={4} className="px-4 py-2 text-right font-medium">Subtotal</td>
-                  <td className="px-4 py-2 text-right tabular-nums font-medium">₱{Number(po.subtotal).toLocaleString()}</td>
-                </tr>
-                {po.vat_amount > 0 && (
-                  <tr>
-                    <td colSpan={4} className="px-4 py-2 text-right font-medium">VAT</td>
-                    <td className="px-4 py-2 text-right tabular-nums">₱{Number(po.vat_amount).toLocaleString()}</td>
-                  </tr>
-                )}
-                <tr className="font-bold">
-                  <td colSpan={4} className="px-4 py-2 text-right">Total Amount</td>
-                  <td className="px-4 py-2 text-right tabular-nums">₱{Number(po.total_amount).toLocaleString()}</td>
-                </tr>
-              </tfoot>
-            </table>
-          </CardContent>
-        </Card>
-
-        {(po.payment_terms && po.payment_terms.length > 0) && (
-          <Card>
-            <CardHeader><CardTitle className="text-base">Payment Terms</CardTitle></CardHeader>
-            <CardContent>
-              <ul className="list-disc list-inside space-y-1 text-sm">
-                {po.payment_terms.map((term, i) => <li key={i}>{term}</li>)}
-              </ul>
-            </CardContent>
-          </Card>
-        )}
-
-        <Card>
-          <CardHeader><CardTitle className="text-base">Signatories</CardTitle></CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-              <div><span className="text-muted-foreground text-xs">Requested by</span><p className="font-medium mt-1">{po.requested_by || po.requisitioner || "—"}</p></div>
-              <div><span className="text-muted-foreground text-xs">Prepared by</span><p className="font-medium mt-1">{po.prepared_by || "—"}</p></div>
-              <div><span className="text-muted-foreground text-xs">Reviewed by</span><p className="font-medium mt-1">{po.reviewed_by || "—"}</p></div>
-              <div><span className="text-muted-foreground text-xs">Approved by</span><p className="font-medium mt-1">{po.approved_by || "—"}</p>{po.approved_by_title && <p className="text-muted-foreground text-xs">{po.approved_by_title}</p>}</div>
-            </div>
-          </CardContent>
-        </Card>
       </div>
     </DashboardLayout>
   );

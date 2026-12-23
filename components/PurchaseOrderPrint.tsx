@@ -2,7 +2,7 @@
 
 import { forwardRef } from "react";
 import { formatCurrency } from "@/utils/format";
-import type { PurchaseOrder } from "@/types/purchase-order";
+import { PURCHASE_ORDER_CONTACT_EMAIL, type PurchaseOrder } from "@/types/purchase-order";
 import { poVatTotals } from "@/lib/po-vat";
 import { BRAND } from "@/lib/brand";
 
@@ -170,7 +170,7 @@ export const PurchaseOrderPrint = forwardRef<
               letterSpacing: "0.04em",
             }}
           >
-            ORIGINAL COPY
+            {data.version && data.version > 1 ? `VERSION ${data.version}` : "ORIGINAL COPY"}
           </span>
           <span
             style={{
@@ -485,11 +485,11 @@ export const PurchaseOrderPrint = forwardRef<
         </div>
       </div>
 
-      {/* Four signatories */}
+      {/* Three signatories */}
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(4, 1fr)",
+          gridTemplateColumns: "repeat(3, 1fr)",
           gap: "12px",
           marginTop: "20px",
           paddingTop: "14px",
@@ -497,10 +497,9 @@ export const PurchaseOrderPrint = forwardRef<
         }}
       >
         {[
-          { label: "Requested By", value: data.requestedBy, sub: "" },
-          { label: "Prepared By", value: data.preparedBy, sub: "Purchasing" },
-          { label: "Reviewed By", value: data.reviewedBy, sub: "" },
-          { label: "Approved By", value: data.approvedBy, sub: data.approvedByTitle },
+          { label: "Requisitioner", value: data.requisitioner, sub: "" },
+          { label: "Purchasing Officer", value: data.preparedBy, sub: "" },
+          { label: "Authorized Signatory", value: data.approvedBy, sub: data.approvedByTitle },
         ].map((sig) => (
           <div key={sig.label}>
             <span
@@ -537,7 +536,7 @@ export const PurchaseOrderPrint = forwardRef<
           textAlign: "center",
         }}
       >
-        If you have any questions about this purchase order, please email admin@addbell.com
+        If you have any questions about this purchase order, please email {PURCHASE_ORDER_CONTACT_EMAIL}
       </p>
     </div>
   );

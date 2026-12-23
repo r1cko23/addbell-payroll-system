@@ -42,11 +42,13 @@ export interface PurchaseOrder {
   items: PurchaseOrderLineItem[];
   vatMode: PoVatMode;
   paymentTerms: string[];
-  requestedBy: string;
   preparedBy: string;
-  reviewedBy: string;
   approvedBy: string;
   approvedByTitle: string;
+  /** Client P.O. of the linked project; not printed, kept so version history shows a relink. */
+  clientPoNumber?: string;
+  /** Saved version being shown; 2 and up replaces "ORIGINAL COPY" on the print. */
+  version?: number;
   /** Auto-set when printing - ISO string */
   printTimestamp?: string;
 }
@@ -57,8 +59,11 @@ export const DEFAULT_COMPANY: PurchaseOrderCompany = {
   tin: "007-997-875-00000",
   address: "BLK 6 LOT 26 LONDON ST. VILLA OLYMPIA 1 BRGY. MAHARLIKA SAN PEDRO LAGUNA",
   phone: "(02) 7117-6128",
-  email: "admin@addbell.com / phen.conte@addbell.com",
+  email: "admin@addbell.com",
 };
+
+/** Who suppliers email about a PO (footer note). */
+export const PURCHASE_ORDER_CONTACT_EMAIL = "phen.conte@addbell.com";
 
 /** Default payment terms — empty until a preset or manual term is chosen. */
 export const DEFAULT_PAYMENT_TERMS: string[] = [];

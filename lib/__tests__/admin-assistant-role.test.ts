@@ -77,12 +77,12 @@ describe("admin assistant role", () => {
     expect("existing" in umDelete).toBe(true);
   });
 
-  it("only reads fund requests and lands on them", () => {
+  it("only reads fund requests and purchase orders, and lands on fund requests", () => {
     const perms = mergePermissions(AA, null);
     const granted = Object.entries(perms).flatMap(([module, actions]) =>
       Object.entries(actions).filter(([, ok]) => ok).map(([action]) => `${module}.${action}`)
     );
-    expect(granted).toEqual(["fund_requests.read"]);
+    expect(granted).toEqual(["fund_requests.read", "purchase_orders.read"]);
     expect(getDefaultLandingRoute(AA, null)).toBe("/fund-request");
   });
 });

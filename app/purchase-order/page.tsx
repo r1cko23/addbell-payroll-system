@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useRef, useCallback, useEffect } from "react";
+import { Suspense, useState, useRef, useCallback, useEffect } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { format } from "date-fns";
 import { createClient } from "@/lib/supabase/client";
 import { useSuppliersForPO } from "@/lib/hooks/useVendors";
@@ -14,7 +15,7 @@ import {
   formatPoDateText,
   issuedAtFromPoDateText,
 } from "@/lib/purchase-order-date";
-import { purchaseOrderPrintFileName, purchaseOrderPrintHtmlTitle } from "@/lib/purchase-order-print-filename";
+import { purchaseOrderChanges } from "@/lib/purchase-order-changes";
 import {
   MANUAL_PAYMENT_TERMS_VALUE,
   PURCHASE_ORDER_PAYMENT_TERM_OPTIONS,
@@ -68,11 +69,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Printer, Plus, Trash2, FileDown, Hash, Save, Search, ArrowLeft, List } from "lucide-react";
+import { Plus, Trash2, Hash, Save, Search, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { usePermissions } from "@/lib/hooks/usePermissions";
-import { normalizePOData } from "@/utils/po-format";
-import { PRINT_NO_FIND_HIGHLIGHT_CSS } from "@/lib/print-find-highlight";
+import { normalizePOData, normalizeText } from "@/utils/po-format";
 import { PO_VAT_MODES, poVatTotals, type PoVatMode } from "@/lib/po-vat";
 import { primaryVendorEmail, primaryVendorPhone } from "@/lib/vendor-contacts";
 
@@ -90,14 +90,27 @@ interface PORow {
   created_at: string;
 }
 
+/** The saved PO being changed; saving it adds the next version. */
+type EditingPO = { id: string; version: number; document: PurchaseOrder };
+
 const STATUS_COLORS: Record<string, "default" | "secondary" | "destructive"> = {
   draft: "secondary", approved: "default", posted: "default", cancelled: "destructive",
 };
 
 export default function PurchaseOrderPage() {
+  return (
+    <Suspense fallback={null}>
+      <PurchaseOrderPageContent />
+    </Suspense>
+  );
+}
+
+function PurchaseOrderPageContent() {
   const supabase = createClient();
+  const router = useRouter();
+  const editId = useSearchParams().get("edit");
   const { profile, loading: profileLoading } = useProfile();
-  const { canCreate, canRead, loading: permissionsLoading } = usePermissions();
+  const { canCreate, canRead, canUpdate, loading: permissionsLoading } = usePermissions();
   const [view, setView] = useState<"list" | "create">("list");
   const canReadPurchaseOrders = canRead("purchase_orders");
   const canCreatePurchaseOrders = canCreate("purchase_orders");
@@ -124,7 +137,7 @@ export default function PurchaseOrderPage() {
   const {
     data: poListData,
     loading: poListLoading,
-    refresh: refreshPOList,
+    error: poListError,
   } = useSessionLoader(poListCacheKey, loadPOList, {
     enabled: !!poListCacheKey,
   });
@@ -150,7 +163,7 @@ export default function PurchaseOrderPage() {
   });
 
   // ----- CREATE FORM STATE -----
-  const printRef = useRef<HTMLDivElement>(null);
+  const [editing, setEditing] = useState<EditingPO | null>(null);
   const vendorCardRef = useRef<HTMLDivElement>(null);
   const paymentTermsInputRef = useRef<HTMLTextAreaElement>(null);
   const poReferenceEnabled = view === "create" && canCreatePurchaseOrders;
@@ -174,12 +187,9 @@ export default function PurchaseOrderPage() {
   const [vatMode, setVatMode] = useState<PoVatMode>("vat_inclusive");
   const [paymentTerms, setPaymentTerms] = useState(DEFAULT_PAYMENT_TERMS);
   const [paymentTermsManual, setPaymentTermsManual] = useState(false);
-  const [requestedBy, setRequestedBy] = useState("");
   const [preparedBy, setPreparedBy] = useState("JOSEFINA E. CONTE");
-  const [reviewedBy, setReviewedBy] = useState("");
   const [approvedBy, setApprovedBy] = useState("DIOSDADO B. LEONARDO");
   const [approvedByTitle, setApprovedByTitle] = useState("President");
-  const [isPrinting, setIsPrinting] = useState(false);
   const [isSavingPO, setIsSavingPO] = useState(false);
 
   const updateItem = useCallback((index: number, updates: Partial<PurchaseOrderLineItem>) => {
@@ -323,15 +333,12 @@ export default function PurchaseOrderPage() {
   const poData: PurchaseOrder = {
     poNumber, date, vendor, requisitioner, company: DEFAULT_COMPANY, projectTitle, deliverTo,
     items: items.map((it, i) => ({ ...it, itemNo: i + 1, totalAmount: (parseFloat(String(it.qty)) || 0) * (it.unitPrice || 0) })),
-    vatMode, paymentTerms, requestedBy: requestedBy.trim() || requisitioner, preparedBy, reviewedBy, approvedBy, approvedByTitle,
+    vatMode, paymentTerms: paymentTermsManual ? paymentTerms.map((term) => term.toUpperCase()) : paymentTerms, preparedBy, approvedBy, approvedByTitle,
     printTimestamp: new Date().toISOString(),
+    clientPoNumber: selectedJob?.po_number.trim() || undefined,
   };
 
   const handleSaveAndPost = useCallback(async () => {
-    if (!canCreatePurchaseOrders) {
-      toast.error("You only have view access to purchase orders.");
-      return;
-    }
     const saveError = internalPoSaveError({
       vendorId: selectedVendorId,
       vendorName: vendor.name,
@@ -341,6 +348,15 @@ export default function PurchaseOrderPage() {
     });
     if (saveError) {
       toast.error(saveError);
+      return;
+    }
+    if (!requisitioner) {
+      toast.error("Select the requisitioner.");
+      return;
+    }
+    const document = normalizePOData(poData);
+    if (editing && purchaseOrderChanges(editing.document, document).length === 0) {
+      toast.info("Nothing changed, so no new version was saved.");
       return;
     }
 
@@ -370,103 +386,66 @@ export default function PurchaseOrderPage() {
       }
       const masterlistLink = buildInternalPoMasterlistLink(selectedJob);
 
-      let companyId: string | null = null;
-      const { data: co } = await supabase.from("companies").select("id").limit(1).single();
-      companyId = co?.id ?? null;
-
-      const normalized = normalizePOData({ ...poData, printTimestamp: new Date().toISOString() });
-      const itemsPayload = normalized.items.map((it) => ({
-        description: it.description, qty_text: it.qty, quantity: parseFloat(String(it.qty)) || 0,
-        unit_price: it.unitPrice, line_total: it.totalAmount,
-      }));
-
-      const totals = poVatTotals(itemsPayload.reduce((s, it) => s + it.line_total, 0), normalized.vatMode);
-      const { data: poRow, error: poError } = await supabase.from("purchase_orders").insert({
-        company_id: companyId, project_id: catalogProjectId, vendor_id: selectedVendorId,
-        po_number: normalized.poNumber, po_date: new Date().toISOString().slice(0, 10), po_date_text: normalized.date,
-        status: "draft", requisitioner: normalized.requisitioner, requested_by: normalized.requestedBy || normalized.requisitioner,
-        prepared_by: normalized.preparedBy, reviewed_by: normalized.reviewedBy || "",
-        approved_by: normalized.approvedBy, approved_by_title: normalized.approvedByTitle,
-        project_title: normalized.projectTitle, deliver_to: normalized.deliverTo,
-        vendor_snapshot: normalized.vendor, company_snapshot: normalized.company,
-        payment_terms: normalized.paymentTerms, print_timestamp: normalized.printTimestamp,
-        subtotal: totals.subtotal, vat_amount: totals.vatAmount, total_amount: totals.totalAmount,
-        ...masterlistLink,
-      } as never).select("id").single();
-
-      if (poError) throw poError;
-
-      if (poRow) {
-        const lineInserts = itemsPayload.map((it, i) => ({
-          purchase_order_id: poRow.id, line_no: i + 1,
-          description: it.description, qty_text: it.qty_text, quantity: it.quantity,
-          unit_price: it.unit_price, line_total: it.line_total,
-        }));
-        await supabase.from("purchase_order_items").insert(lineInserts as never[]);
-      }
+      const totals = poVatTotals(document.items.reduce((sum, it) => sum + it.totalAmount, 0), document.vatMode);
+      const { data: savedId, error: saveFailed } = await supabase.rpc("save_purchase_order" as never, {
+        p_id: editing?.id ?? null,
+        p_expected_version: editing?.version ?? null,
+        p_header: {
+          vendor_id: selectedVendorId,
+          project_id: catalogProjectId,
+          ...masterlistLink,
+          subtotal: totals.subtotal,
+          vat_amount: totals.vatAmount,
+          total_amount: totals.totalAmount,
+        },
+        p_document: document,
+      } as never);
+      if (saveFailed) throw saveFailed;
 
       toast.success(
-        selectedJob
-          ? "Purchase order saved."
-          : `Purchase order saved as ${FOR_COMPLETION_OF_DETAILS}.`
+        editing
+          ? `Saved as version ${editing.version + 1}. Use this version from now on.`
+          : selectedJob
+            ? "Purchase order saved."
+            : `Purchase order saved as ${FOR_COMPLETION_OF_DETAILS}.`
       );
-      setView("list");
       await bustCache();
-      await refreshPOList({ force: true });
+      router.push(`/purchase-order/${savedId as unknown as string}`);
     } catch (err: unknown) {
+      const { code, message } = (err ?? {}) as { code?: string; message?: string };
       const msg =
-        err instanceof Error
-          ? err.message
-          : typeof err === "object" && err !== null && "message" in err && typeof (err as { message: string }).message === "string"
-            ? (err as { message: string }).message
-            : "Failed to save PO.";
+        code === "23505"
+          ? "This vendor already has a PO with that number. Generate a new one."
+          : message || "Failed to save PO.";
       toast.error(msg);
     } finally {
       setIsSavingPO(false);
     }
-  }, [canCreatePurchaseOrders, poData, poNumber, selectedJob, selectedVendorId, vendor.name, projectTitle, supabase, refreshPOList]);
+  }, [editing, poData, poNumber, selectedJob, selectedVendorId, vendor.name, projectTitle, supabase, router]);
 
-  const handlePrint = useCallback(() => {
-    if (!printRef.current) { toast.error("Print content not ready."); return; }
-    const printContent = printRef.current.innerHTML;
-    if (!printContent || printContent.trim().length < 100) { toast.error("Print content not loaded."); return; }
-    const printNameInput = { poNumber, vendorName: vendor.name };
-    const fileName = purchaseOrderPrintFileName(printNameInput);
-    const previousTitle = document.title;
-    const origin = typeof window !== "undefined" ? window.location.origin : "";
-    setIsPrinting(true);
-    document.title = fileName;
-    const iframe = document.createElement("iframe");
-    iframe.style.cssText = "position:absolute;width:0;height:0;border:0;opacity:0;pointer-events:none;";
-    document.body.appendChild(iframe);
-    const doc = iframe.contentDocument || iframe.contentWindow?.document;
-    if (!doc) { document.title = previousTitle; document.body.removeChild(iframe); setIsPrinting(false); return; }
-    doc.open();
-    doc.write(`<!DOCTYPE html><html><head><base href="${origin}/" /><title>${purchaseOrderPrintHtmlTitle(printNameInput)}</title>
-      <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-      <style>*{box-sizing:border-box}body{font-family:'Plus Jakarta Sans',sans-serif;margin:0;padding:0;font-size:11px;color:#1e293b}img{max-width:240px;height:auto}table{width:100%;border-collapse:collapse;font-size:9px;table-layout:fixed}@page{size:A4;margin:12mm}@media print{body{margin:0;padding:0}.po-print-root{max-width:186mm!important;width:100%!important;padding:0 8mm!important}.po-table-header th{background:#e8e8e8!important}}${PRINT_NO_FIND_HIGHLIGHT_CSS}</style>
-      </head><body>${printContent}</body></html>`);
-    doc.close();
-    const printWin = iframe.contentWindow;
-    if (!printWin) { document.title = previousTitle; document.body.removeChild(iframe); setIsPrinting(false); return; }
-    const images = doc.querySelectorAll("img");
-    Promise.all(Array.from(images).map((img) => img.complete ? Promise.resolve() : new Promise<void>((r) => { img.onload = () => r(); img.onerror = () => r(); setTimeout(r, 500); }))).then(() => {
-      setTimeout(() => { printWin.focus(); printWin.print(); const cleanup = () => { document.title = previousTitle; if (iframe.parentNode) document.body.removeChild(iframe); setIsPrinting(false); }; printWin.onafterprint = cleanup; setTimeout(cleanup, 3000); }, 200);
-    });
-  }, [poNumber, vendor.name]);
-
-  // Keep PDF output identical to the on-screen Print template by reusing the same
-  // HTML-based print iframe (user can choose “Save as PDF” in the print dialog).
-  const handleDownloadPDF = useCallback(() => {
-    if (!poNumber.trim()) {
-      toast.error("Generate a PO number first");
-      return;
-    }
-    toast.success("Opening print dialog. Choose “Save as PDF” to match the print format.");
-    handlePrint();
-  }, [handlePrint, poNumber]);
+  // Office staff names for the Requisitioner list. The database function returns names only.
+  const [staffNames, setStaffNames] = useState<string[]>([]);
+  const [staffError, setStaffError] = useState(false);
+  useEffect(() => {
+    if (view !== "create") return;
+    let stale = false;
+    void supabase
+      .rpc("purchase_order_requisitioners" as never)
+      .then(({ data, error }: { data: unknown; error: unknown }) => {
+        if (stale) return;
+        setStaffError(!!error);
+        if (!error) setStaffNames(((data as string[] | null) ?? []).map(normalizeText)); // as saved
+      });
+    return () => {
+      stale = true;
+    };
+  }, [view, supabase]);
+  // A saved name stays selectable after that person leaves.
+  const requisitionerOptions =
+    requisitioner && !staffNames.includes(requisitioner) ? [requisitioner, ...staffNames] : staffNames;
 
   const openCreateView = useCallback(() => {
+    setEditing(null);
     setSelectedVendorId("");
     setSelectedJob(null);
     setSelectedClientId("");
@@ -482,14 +461,80 @@ export default function PurchaseOrderPage() {
     setVatMode("vat_inclusive");
     setPaymentTerms(DEFAULT_PAYMENT_TERMS);
     setPaymentTermsManual(false);
-    setRequestedBy("");
     setPreparedBy("JOSEFINA E. CONTE");
-    setReviewedBy("");
     setApprovedBy("DIOSDADO B. LEONARDO");
     setApprovedByTitle("President");
     setAddVendorOpen(false);
     setView("create");
   }, []);
+
+  // "Edit" on a saved PO opens this form with ?edit=<id>, filled from its newest version.
+  const canEditPurchaseOrders = canUpdate("purchase_orders");
+  useEffect(() => {
+    if (!editId) {
+      setEditing(null);
+      setView("list");
+      return;
+    }
+    if (permissionsLoading) return;
+    if (!canEditPurchaseOrders) {
+      toast.error("You only have view access to purchase orders.");
+      router.replace(`/purchase-order/${editId}`);
+      return;
+    }
+    let stale = false;
+    void (async () => {
+      const { data, error } = await supabase
+        .from("purchase_orders")
+        .select("vendor_id, project_id, po_masterlist_job_id, current_version, purchase_order_versions ( version_no, document )")
+        .eq("id", editId)
+        .single();
+      if (stale) return;
+      const row = data as unknown as {
+        vendor_id: string | null;
+        project_id: string | null;
+        po_masterlist_job_id: string | null;
+        current_version: number;
+        purchase_order_versions: { version_no: number; document: PurchaseOrder }[];
+      } | null;
+      const saved = row?.purchase_order_versions.find((v) => v.version_no === row.current_version)?.document;
+      if (error || !row || !saved) {
+        toast.error("Couldn't open this purchase order for editing. Please try again.");
+        router.replace(`/purchase-order/${editId}`);
+        return;
+      }
+      setEditing({ id: editId, version: row.current_version, document: saved });
+      setSelectedVendorId(row.vendor_id ?? "");
+      setSelectedJob(
+        row.po_masterlist_job_id
+          ? ({
+              id: row.po_masterlist_job_id,
+              project_id: row.project_id,
+              po_number: saved.clientPoNumber ?? "",
+              project_title: saved.projectTitle,
+              location: saved.deliverTo,
+            } as PoMasterlistJob)
+          : null
+      );
+      setPoNumber(saved.poNumber);
+      setDate(saved.date);
+      setVendor(saved.vendor);
+      setRequisitioner(saved.requisitioner);
+      setProjectTitle(saved.projectTitle);
+      setDeliverTo(saved.deliverTo);
+      setItems(saved.items);
+      setVatMode(saved.vatMode);
+      setPaymentTerms(saved.paymentTerms);
+      setPaymentTermsManual(paymentTermsToSelectValue(saved.paymentTerms) === MANUAL_PAYMENT_TERMS_VALUE);
+      setPreparedBy(saved.preparedBy);
+      setApprovedBy(saved.approvedBy);
+      setApprovedByTitle(saved.approvedByTitle);
+      setView("create");
+    })();
+    return () => {
+      stale = true;
+    };
+  }, [editId, permissionsLoading, canEditPurchaseOrders, supabase, router]);
 
   // ========== LIST VIEW ==========
   const listView = (
@@ -541,6 +586,10 @@ export default function PurchaseOrderPage() {
         <CardContent className="p-0">
           {listLoading ? (
             <div className="p-8 text-center text-muted-foreground">Loading...</div>
+          ) : poListError ? (
+            <div role="alert" className="p-8 text-center text-destructive">
+              Couldn&apos;t load purchase orders. Refresh the page to try again.
+            </div>
           ) : filteredPOs.length === 0 ? (
             <div className="p-8 text-center text-muted-foreground">
               {searchTerm || statusFilter !== "all" ? "No POs match your filters." : "No purchase orders yet."}
@@ -558,7 +607,7 @@ export default function PurchaseOrderPage() {
                         <div className="min-w-0">
                           <p className="font-mono text-xs text-muted-foreground">{po.po_number}</p>
                           <p className="text-sm font-medium text-foreground">
-                            {format(new Date(po.po_date), "MMM d, yyyy")}
+                            {format(new Date(po.created_at), "MMM d, yyyy")}
                           </p>
                         </div>
                         <div className="flex flex-wrap items-center justify-end gap-1">
@@ -601,7 +650,7 @@ export default function PurchaseOrderPage() {
                 <thead className="bg-muted/50 border-b">
                   <tr>
                     <th className="px-4 py-3 font-medium">PO Number</th>
-                    <th className="px-4 py-3 font-medium">Date</th>
+                    <th className="px-4 py-3 font-medium">Date created</th>
                     <th className="px-4 py-3 font-medium">Vendor</th>
                     <th className="px-4 py-3 font-medium">Project</th>
                     <th className="px-4 py-3 font-medium text-right">Amount</th>
@@ -613,7 +662,7 @@ export default function PurchaseOrderPage() {
                   {filteredPOs.map((po) => (
                     <tr key={po.id} className="border-b last:border-0 hover:bg-muted/30">
                       <td className="px-4 py-3 font-mono text-sm">{po.po_number}</td>
-                      <td className="px-4 py-3 whitespace-nowrap">{format(new Date(po.po_date), "MMM d, yyyy")}</td>
+                      <td className="px-4 py-3 whitespace-nowrap">{format(new Date(po.created_at), "MMM d, yyyy")}</td>
                       <td className="px-4 py-3 max-w-[180px] truncate">{purchaseOrderVendorLabel(po)}</td>
                       <td className="px-4 py-3 max-w-[180px] truncate">{po.projects?.name || po.project_title || "—"}</td>
                       <td className="px-4 py-3 text-right tabular-nums font-medium">₱{Number(po.total_amount).toLocaleString()}</td>
@@ -651,25 +700,19 @@ export default function PurchaseOrderPage() {
     <div className={cn("min-w-0 w-full", dbPageWrapper)}>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
         <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={() => setView("list")}><ArrowLeft className="h-5 w-5" /></Button>
+          <Button variant="ghost" size="icon" aria-label="Back" onClick={() => (editing ? router.push(`/purchase-order/${editing.id}`) : setView("list"))}><ArrowLeft className="h-5 w-5" /></Button>
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">New purchase order</h1>
-            <PageSubtitle className="mt-0.5">Create a PO with Addbell branding.</PageSubtitle>
+            <h1 className="text-2xl font-semibold tracking-tight">{editing ? `Edit ${editing.document.poNumber}` : "New purchase order"}</h1>
+            <PageSubtitle className="mt-0.5">
+              {editing
+                ? `Saving creates version ${editing.version + 1}. Version ${editing.version} stays in the history, view only.`
+                : "Save the PO first, then print or download it from its page."}
+            </PageSubtitle>
           </div>
         </div>
         <div className="flex gap-2 shrink-0">
           <Button variant="default" size="lg" onClick={handleSaveAndPost} disabled={isSavingPO}>
-            {isSavingPO ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> Saving...</> : <><Save className="mr-2 h-4 w-4" />Save PO</>}
-          </Button>
-          <Button variant="outline" size="lg" onClick={handleDownloadPDF} disabled={isPrinting}>
-            {isPrinting ? (
-              <><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> PDF...</>
-            ) : (
-              <><FileDown className="mr-2 h-4 w-4" />PDF</>
-            )}
-          </Button>
-          <Button onClick={handlePrint} size="lg" disabled={isPrinting}>
-            {isPrinting ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> Print...</> : <><Printer className="mr-2 h-4 w-4" />Print</>}
+            {isSavingPO ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> Saving...</> : <><Save className="mr-2 h-4 w-4" />{editing ? `Save version ${editing.version + 1}` : "Save PO"}</>}
           </Button>
         </div>
       </div>
@@ -734,18 +777,19 @@ export default function PurchaseOrderPage() {
             <div className="space-y-2 sm:col-span-2 flex flex-col sm:flex-row gap-3 sm:items-end">
               <div className="flex-1 space-y-2">
                 <Label htmlFor="poNumber">PO Number</Label>
-                <Input id="poNumber" value={poNumber} onChange={(e) => setPoNumber(e.target.value)} placeholder="e.g. ADDPO-2609-0101" className="h-10 font-mono" />
+                <Input id="poNumber" value={poNumber} onChange={(e) => setPoNumber(e.target.value)} placeholder="e.g. ADDPO-2609-0101" className="h-10 font-mono" disabled={!!editing} />
               </div>
-              <Button type="button" variant="outline" onClick={handleGeneratePONumber} disabled={isGeneratingPoNumber} className="shrink-0">
+              <Button type="button" variant="outline" onClick={handleGeneratePONumber} disabled={isGeneratingPoNumber || !!editing} className="shrink-0">
                 <Hash className="mr-2 h-4 w-4" />{isGeneratingPoNumber ? "Generating..." : "Generate"}
               </Button>
             </div>
             <p className="text-sm text-muted-foreground sm:col-span-2 -mt-2">
-              Generate uses ADDPO-YYMM, the client PO code, then a sequence that continues for that month (01, 02, …).
+              {editing
+                ? "The PO number stays the same across versions."
+                : "Generate uses ADDPO-YYMM, the client PO code, then a sequence that continues for that month (01, 02, …)."}
             </p>
             <div className="space-y-2"><Label htmlFor="date">Date</Label><PoDateInput id="date" value={date} onChange={setDate} className="h-10" /></div>
             <div className="space-y-2"><Label htmlFor="projectTitle">Project Title</Label><Input id="projectTitle" value={projectTitle} onChange={(e) => setProjectTitle(e.target.value)} className="h-10" /></div>
-            <div className="space-y-2"><Label htmlFor="requisitioner">Requisitioner</Label><Input id="requisitioner" value={requisitioner} onChange={(e) => setRequisitioner(e.target.value)} className="h-10" /></div>
             <div className="space-y-2 sm:col-span-2"><Label htmlFor="deliverTo">Deliver To</Label><Input id="deliverTo" value={deliverTo} onChange={(e) => setDeliverTo(e.target.value)} className="h-10" /></div>
           </CardContent>
         </Card>
@@ -846,11 +890,29 @@ export default function PurchaseOrderPage() {
 
         <Card>
           <CardHeader><CardTitle>Signatories</CardTitle></CardHeader>
-          <CardContent className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="space-y-2"><Label>Requested By</Label><Input value={requestedBy} onChange={(e) => setRequestedBy(e.target.value)} className="h-10" /></div>
-            <div className="space-y-2"><Label>Prepared By</Label><Input value={preparedBy} onChange={(e) => setPreparedBy(e.target.value)} className="h-10" /></div>
-            <div className="space-y-2"><Label>Reviewed By</Label><Input value={reviewedBy} onChange={(e) => setReviewedBy(e.target.value)} className="h-10" /></div>
-            <div className="space-y-2"><Label>Approved By</Label><Input value={approvedBy} onChange={(e) => setApprovedBy(e.target.value)} className="h-10" /><Input value={approvedByTitle} onChange={(e) => setApprovedByTitle(e.target.value)} placeholder="Title" className="h-9 text-sm" /></div>
+          <CardContent className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="space-y-2">
+              <Label htmlFor="requisitioner">Requisitioner</Label>
+              <Select value={requisitioner} onValueChange={setRequisitioner}>
+                <SelectTrigger id="requisitioner" className="h-10 w-full">
+                  <SelectValue placeholder="Select staff..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {requisitionerOptions.map((name) => (
+                    <SelectItem key={name} value={name}>
+                      {name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {staffError && (
+                <p role="alert" className="text-sm text-destructive">
+                  Couldn&apos;t load the staff list. Refresh the page to try again.
+                </p>
+              )}
+            </div>
+            <div className="space-y-2"><Label htmlFor="preparedBy">Purchasing Officer</Label><Input id="preparedBy" value={preparedBy} onChange={(e) => setPreparedBy(e.target.value)} className="h-10" /></div>
+            <div className="space-y-2"><Label htmlFor="approvedBy">Authorized Signatory</Label><Input id="approvedBy" value={approvedBy} onChange={(e) => setApprovedBy(e.target.value)} className="h-10" /><Input value={approvedByTitle} onChange={(e) => setApprovedByTitle(e.target.value)} placeholder="Title" className="h-9 text-sm" /></div>
           </CardContent>
         </Card>
 
@@ -902,7 +964,7 @@ export default function PurchaseOrderPage() {
                 onChange={(e) => setPaymentTerms(e.target.value.split("\n"))}
                 rows={4}
                 placeholder="Type payment terms…"
-                className="font-mono text-sm"
+                className="font-mono text-sm uppercase placeholder:normal-case"
               />
             ) : null}
           </CardContent>
@@ -916,9 +978,7 @@ export default function PurchaseOrderPage() {
         </CardHeader>
         <CardContent className="overflow-x-auto">
           <div className="w-[186mm] rounded-md border shadow-sm">
-            <div ref={printRef}>
-              <PurchaseOrderPrint data={normalizePOData(poData)} />
-            </div>
+            <PurchaseOrderPrint data={{ ...normalizePOData(poData), version: editing ? editing.version + 1 : 1 }} />
           </div>
         </CardContent>
       </Card>
@@ -933,7 +993,7 @@ export default function PurchaseOrderPage() {
     </div>
   );
 
-  if (permissionsLoading) {
+  if (permissionsLoading || (editId && !editing)) {
     return (
       <DashboardLayout>
         <div className="p-8 text-center text-muted-foreground">Loading purchase orders...</div>

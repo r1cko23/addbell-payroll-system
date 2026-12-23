@@ -50,6 +50,22 @@ describe("named purchase order page and create access", () => {
     expect(permissions.purchase_orders.create).toBe(false);
   });
 
+  it.each(["admin", "purchasing_officer"])("lets %s create and manage purchase orders", (role) => {
+    expect(mergePermissions(role, null).purchase_orders).toMatchObject({ create: true, read: true, update: true });
+  });
+
+  it.each(["upper_management", "hr", "operations_manager", "project_manager", "admin_assistant", "approver", "viewer"])(
+    "lets %s only view purchase orders",
+    (role) => {
+      const permissions = mergePermissions(role, null);
+      expect(permissions.purchase_orders).toEqual({ create: false, read: true, update: false, delete: false });
+    }
+  );
+
+  it("keeps the client P.O. job catalog closed to people who only view purchase orders", () => {
+    expect(canReadPurchaseOrderJobCatalog(mergePermissions("admin_assistant", null))).toBe(false);
+  });
+
   it("lands Cristina on the purchase order page after dashboard login", () => {
     expect(
       getDefaultLandingRoute("employee", null, {

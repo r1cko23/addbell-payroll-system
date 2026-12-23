@@ -139,9 +139,7 @@ export function normalizePOData(data: PurchaseOrder): PurchaseOrder {
     basisNote: data.basisNote ? trimAndCollapse(data.basisNote) : undefined,
     items: data.items.map(normalizeLineItem),
     paymentTerms: data.paymentTerms.map((t) => trimAndCollapse(t)),
-    requestedBy: normalizeText(data.requestedBy || data.requisitioner),
     preparedBy: normalizeText(data.preparedBy),
-    reviewedBy: normalizeText(data.reviewedBy || ""),
     approvedBy: normalizeText(data.approvedBy),
     approvedByTitle: normalizeText(data.approvedByTitle),
   };

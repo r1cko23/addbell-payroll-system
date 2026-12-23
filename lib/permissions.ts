@@ -203,16 +203,18 @@ const UPPER_MANAGEMENT_PERMISSIONS: UserPermissions = {
   clients: { create: false, read: true, update: false, delete: false },
   projects: { create: false, read: true, update: false, delete: false },
   vendors: { create: false, read: true, update: false, delete: false },
+  purchase_orders: { create: false, read: true, update: false, delete: false },
 };
 
 const NO_ACCESS: ModulePermissions = { create: false, read: false, update: false, delete: false };
 
-// Admin assistant: reads fund requests only (Upper Management queue view, cheque upload/download).
+// Admin assistant: reads fund requests (Upper Management queue view, cheque upload/download) and purchase orders.
 const ADMIN_ASSISTANT_PERMISSIONS = {
   ...(Object.fromEntries(
     Object.values(MODULES).map((module) => [module, { ...NO_ACCESS }])
   ) as UserPermissions),
   fund_requests: { create: false, read: true, update: false, delete: false },
+  purchase_orders: { create: false, read: true, update: false, delete: false },
 };
 
 // Default permissions by role
@@ -226,7 +228,7 @@ export const DEFAULT_PERMISSIONS: Record<string, UserPermissions> = {
     loans: { create: true, read: true, update: true, delete: false },
     payslips: { create: true, read: true, update: true, delete: false },
     fund_requests: { create: true, read: true, update: true, delete: false },
-    purchase_orders: { create: true, read: true, update: true, delete: false },
+    purchase_orders: { create: false, read: true, update: false, delete: false },
     timesheet: { create: false, read: true, update: true, delete: false },
     time_entries: { create: true, read: true, update: false, delete: true },
     leave_approval: { create: false, read: true, update: true, delete: false },
@@ -291,7 +293,7 @@ export const DEFAULT_PERMISSIONS: Record<string, UserPermissions> = {
     loans: { create: false, read: false, update: false, delete: false },
     payslips: { create: false, read: false, update: false, delete: false },
     fund_requests: { create: false, read: false, update: false, delete: false },
-    purchase_orders: { create: false, read: false, update: false, delete: false },
+    purchase_orders: { create: false, read: true, update: false, delete: false },
     timesheet: { create: false, read: true, update: false, delete: false },
     time_entries: { create: false, read: true, update: false, delete: false },
     leave_approval: { create: false, read: true, update: true, delete: false },
@@ -312,7 +314,7 @@ export const DEFAULT_PERMISSIONS: Record<string, UserPermissions> = {
     loans: { create: false, read: false, update: false, delete: false },
     payslips: { create: false, read: false, update: false, delete: false },
     fund_requests: { create: false, read: false, update: false, delete: false },
-    purchase_orders: { create: false, read: false, update: false, delete: false },
+    purchase_orders: { create: false, read: true, update: false, delete: false },
     timesheet: { create: false, read: true, update: false, delete: false },
     time_entries: { create: false, read: true, update: false, delete: false },
     leave_approval: { create: false, read: true, update: false, delete: false },
@@ -333,7 +335,7 @@ export const DEFAULT_PERMISSIONS: Record<string, UserPermissions> = {
     loans: { create: false, read: false, update: false, delete: false },
     payslips: { create: false, read: true, update: false, delete: false },
     fund_requests: { create: true, read: true, update: true, delete: false },
-    purchase_orders: { create: true, read: true, update: true, delete: false },
+    purchase_orders: { create: false, read: true, update: false, delete: false },
     timesheet: { create: false, read: true, update: true, delete: false },
     time_entries: { create: true, read: true, update: true, delete: true },
     leave_approval: { create: false, read: true, update: true, delete: false },

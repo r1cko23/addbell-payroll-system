@@ -52,9 +52,9 @@ export function applyNamedPurchaseOrderGrants(
   };
 }
 
-/** Job picker on New purchase order needs masterlist read. */
+/** Job picker on New purchase order needs masterlist read. Viewing POs alone doesn't open the catalog. */
 export function canReadPurchaseOrderJobCatalog(
   permissions: UserPermissions
 ): boolean {
-  return permissions.projects.read || permissions.purchase_orders.read;
+  return permissions.projects.read || permissions.purchase_orders.create;
 }

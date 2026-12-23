@@ -17,7 +17,7 @@ export function isOvertimeGroupQueueApproverRole(
   );
 }
 
-/** Admin assistant: reads the Upper Management fund request queue and uploads/downloads cheques. Nothing else. */
+/** Admin assistant: reads the Upper Management fund request queue and uploads/downloads cheques, and views purchase orders. Nothing else. */
 export function isAdminAssistantRole(role: string | null | undefined): boolean {
   return normalizeUserRole(role) === "admin_assistant";
 }

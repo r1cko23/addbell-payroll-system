@@ -3,7 +3,7 @@
  */
 
 import jsPDF from "jspdf";
-import type { PurchaseOrder } from "@/types/purchase-order";
+import { PURCHASE_ORDER_CONTACT_EMAIL, type PurchaseOrder } from "@/types/purchase-order";
 import { BRAND, brandRgb } from "@/lib/brand";
 
 // jsPDF's built-in Helvetica has no ₱ glyph, so amounts print as "PHP 1,234.00".
@@ -150,8 +150,6 @@ export async function generatePurchaseOrderPDF(
   doc.text(`Tel: ${data.vendor.phone}`, MARGIN + 4, vy);
   vy += lineH;
   doc.text(`Email: ${data.vendor.email}`, MARGIN + 4, vy);
-  vy += lineH;
-  doc.text(`Requisitioner: ${data.requisitioner}`, MARGIN + 4, vy);
 
   vy = yPos + 13;
   doc.setFontSize(10);
@@ -294,18 +292,17 @@ export async function generatePurchaseOrderPDF(
   });
   yPos += paymentTermsHeight + 6;
 
-  // Four signatories - blue top border
+  // Three signatories - blue top border
   checkPageBreak(28);
   doc.setDrawColor(...COLORS.blue);
   doc.setLineWidth(0.8);
   doc.line(MARGIN, yPos, PAGE_WIDTH - MARGIN, yPos);
   addSpace(10);
-  const sigColWidth = CONTENT_WIDTH / 4;
+  const sigColWidth = CONTENT_WIDTH / 3;
   const signatories = [
-    { label: "Requested By", value: data.requestedBy || data.requisitioner, sub: "" },
-    { label: "Prepared By", value: data.preparedBy, sub: "Purchasing" },
-    { label: "Reviewed By", value: data.reviewedBy, sub: "" },
-    { label: "Approved By", value: data.approvedBy, sub: data.approvedByTitle },
+    { label: "Requisitioner", value: data.requisitioner, sub: "" },
+    { label: "Purchasing Officer", value: data.preparedBy, sub: "" },
+    { label: "Authorized Signatory", value: data.approvedBy, sub: data.approvedByTitle },
   ];
   signatories.forEach((sig, i) => {
     const x = MARGIN + i * sigColWidth + 4;
@@ -330,7 +327,7 @@ export async function generatePurchaseOrderPDF(
   doc.setFontSize(8);
   doc.setFont("helvetica", "normal");
   doc.text(
-    "If you have any questions about this purchase order, please email admin@addbell.com",
+    `If you have any questions about this purchase order, please email ${PURCHASE_ORDER_CONTACT_EMAIL}`,
     PAGE_WIDTH / 2,
     yPos,
     { align: "center" }

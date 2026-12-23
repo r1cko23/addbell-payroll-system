@@ -187,8 +187,8 @@ function PurchaseOrderPageContent() {
   const [vatMode, setVatMode] = useState<PoVatMode>("vat_inclusive");
   const [paymentTerms, setPaymentTerms] = useState(DEFAULT_PAYMENT_TERMS);
   const [paymentTermsManual, setPaymentTermsManual] = useState(false);
-  const [preparedBy, setPreparedBy] = useState("JOSEFINA E. CONTE");
-  const [approvedBy, setApprovedBy] = useState("DIOSDADO B. LEONARDO");
+  const [preparedBy, setPreparedBy] = useState("Josefina E. Conte");
+  const [approvedBy, setApprovedBy] = useState("Diosdado B. Leonardo");
   const [approvedByTitle, setApprovedByTitle] = useState("President");
   const [isSavingPO, setIsSavingPO] = useState(false);
 
@@ -461,8 +461,8 @@ function PurchaseOrderPageContent() {
     setVatMode("vat_inclusive");
     setPaymentTerms(DEFAULT_PAYMENT_TERMS);
     setPaymentTermsManual(false);
-    setPreparedBy("JOSEFINA E. CONTE");
-    setApprovedBy("DIOSDADO B. LEONARDO");
+    setPreparedBy("Josefina E. Conte");
+    setApprovedBy("Diosdado B. Leonardo");
     setApprovedByTitle("President");
     setAddVendorOpen(false);
     setView("create");
@@ -650,7 +650,7 @@ function PurchaseOrderPageContent() {
                 <thead className="bg-muted/50 border-b">
                   <tr>
                     <th className="px-4 py-3 font-medium">PO Number</th>
-                    <th className="px-4 py-3 font-medium">Date created</th>
+                    <th className="px-4 py-3 font-medium">Date Created</th>
                     <th className="px-4 py-3 font-medium">Vendor</th>
                     <th className="px-4 py-3 font-medium">Project</th>
                     <th className="px-4 py-3 font-medium text-right">Amount</th>
@@ -720,10 +720,10 @@ function PurchaseOrderPageContent() {
       <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_auto] 2xl:items-start">
       <div className="min-w-0 space-y-6">
         <Card>
-          <CardHeader><CardTitle>PO & Project</CardTitle></CardHeader>
+          <CardHeader><CardTitle keepCase>Project Details</CardTitle></CardHeader>
           <CardContent className="grid gap-5 sm:grid-cols-2">
             <div className="space-y-2 sm:col-span-2">
-              <Label>Link project</Label>
+              <Label keepCase>Link Project</Label>
               <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
                 <PoMasterlistJobPicker
                   selectedJob={selectedJob}
@@ -776,7 +776,7 @@ function PurchaseOrderPageContent() {
             </div>
             <div className="space-y-2 sm:col-span-2 flex flex-col sm:flex-row gap-3 sm:items-end">
               <div className="flex-1 space-y-2">
-                <Label htmlFor="poNumber">PO Number</Label>
+                <Label keepCase htmlFor="poNumber">PO Number</Label>
                 <Input id="poNumber" value={poNumber} onChange={(e) => setPoNumber(e.target.value)} placeholder="e.g. ADDPO-2609-0101" className="h-10 font-mono" disabled={!!editing} />
               </div>
               <Button type="button" variant="outline" onClick={handleGeneratePONumber} disabled={isGeneratingPoNumber || !!editing} className="shrink-0">
@@ -788,24 +788,24 @@ function PurchaseOrderPageContent() {
                 ? "The PO number stays the same across versions."
                 : "Generate uses ADDPO-YYMM, the client PO code, then a sequence that continues for that month (01, 02, …)."}
             </p>
-            <div className="space-y-2"><Label htmlFor="date">Date</Label><PoDateInput id="date" value={date} onChange={setDate} className="h-10" /></div>
-            <div className="space-y-2"><Label htmlFor="projectTitle">Project Title</Label><Input id="projectTitle" value={projectTitle} onChange={(e) => setProjectTitle(e.target.value)} className="h-10" /></div>
-            <div className="space-y-2 sm:col-span-2"><Label htmlFor="deliverTo">Deliver To</Label><Input id="deliverTo" value={deliverTo} onChange={(e) => setDeliverTo(e.target.value)} className="h-10" /></div>
+            <div className="space-y-2"><Label keepCase htmlFor="date">Date</Label><PoDateInput id="date" value={date} onChange={setDate} className="h-10" /></div>
+            <div className="space-y-2"><Label keepCase htmlFor="projectTitle">Project Title</Label><Input id="projectTitle" value={projectTitle} onChange={(e) => setProjectTitle(e.target.value)} className="h-10" /></div>
+            <div className="space-y-2 sm:col-span-2"><Label keepCase htmlFor="deliverTo">Deliver To</Label><Input id="deliverTo" value={deliverTo} onChange={(e) => setDeliverTo(e.target.value)} className="h-10" /></div>
           </CardContent>
         </Card>
 
         <Card ref={vendorCardRef}>
-          <CardHeader><CardTitle>Vendor Information</CardTitle></CardHeader>
+          <CardHeader><CardTitle keepCase>Vendor Information</CardTitle></CardHeader>
           <CardContent className="space-y-3 text-sm">
             {selectedVendorId ? (
               <>
                 <div>
-                  <span className="text-muted-foreground text-xs">Vendor name</span>
+                  <span className="text-muted-foreground text-xs">Vendor Name</span>
                   <p className="font-medium">{vendor.name || "—"}</p>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
-                    <span className="text-muted-foreground text-xs">Contact person</span>
+                    <span className="text-muted-foreground text-xs">Contact Person</span>
                     <p>{vendor.contactPerson || "—"}</p>
                   </div>
                   <div>
@@ -838,7 +838,7 @@ function PurchaseOrderPageContent() {
 
         <Card>
           <CardHeader className="flex flex-row items-start justify-between gap-4">
-            <div><CardTitle>Line Items</CardTitle></div>
+            <div><CardTitle keepCase>Line Items</CardTitle></div>
             <Button variant="outline" size="sm" onClick={addItem}><Plus className="mr-2 h-4 w-4" />Add item</Button>
           </CardHeader>
           <CardContent className="space-y-5">
@@ -848,15 +848,15 @@ function PurchaseOrderPageContent() {
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-sm font-semibold text-primary">{index + 1}</span>
                   <Button variant="ghost" size="icon" onClick={() => removeItem(index)} disabled={items.length <= 1} className="h-8 w-8 text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></Button>
                 </div>
-                <div className="space-y-2 sm:col-span-5"><Label>Description</Label><Textarea value={item.description} onChange={(e) => updateItem(index, { description: e.target.value })} rows={4} /></div>
-                <div className="space-y-2 sm:col-span-2"><Label>Qty</Label><Input value={item.qty} onChange={(e) => updateItem(index, { qty: e.target.value })} className="h-10" /></div>
-                <div className="space-y-2 sm:col-span-2"><Label>Unit Price</Label><Input type="number" min={0} step={0.01} value={item.unitPrice || ""} onChange={(e) => updateItem(index, { unitPrice: parseFloat(e.target.value) || 0 })} className="h-10" /></div>
-                <div className="space-y-2 sm:col-span-2 flex flex-col justify-end"><Label>Total</Label><p className="text-base font-semibold">₱{((parseFloat(String(item.qty)) || 0) * (item.unitPrice || 0)).toLocaleString("en-PH", { minimumFractionDigits: 2 })}</p></div>
+                <div className="space-y-2 sm:col-span-5"><Label keepCase>Description</Label><Textarea value={item.description} onChange={(e) => updateItem(index, { description: e.target.value })} rows={4} /></div>
+                <div className="space-y-2 sm:col-span-2"><Label keepCase>Qty</Label><Input value={item.qty} onChange={(e) => updateItem(index, { qty: e.target.value })} className="h-10" /></div>
+                <div className="space-y-2 sm:col-span-2"><Label keepCase>Unit Price</Label><Input type="number" min={0} step={0.01} value={item.unitPrice || ""} onChange={(e) => updateItem(index, { unitPrice: parseFloat(e.target.value) || 0 })} className="h-10" /></div>
+                <div className="space-y-2 sm:col-span-2 flex flex-col justify-end"><Label keepCase>Total</Label><p className="text-base font-semibold">₱{((parseFloat(String(item.qty)) || 0) * (item.unitPrice || 0)).toLocaleString("en-PH", { minimumFractionDigits: 2 })}</p></div>
               </div>
             ))}
             <div className="flex flex-col gap-4 border-t pt-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="space-y-2">
-                <Label>VAT</Label>
+                <Label keepCase>VAT</Label>
                 <div role="radiogroup" aria-label="VAT" className="flex gap-2">
                   {PO_VAT_MODES.map((m) => (
                     <Button
@@ -878,9 +878,9 @@ function PurchaseOrderPageContent() {
                 const peso = (n: number) => `₱${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
                 return (
                   <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1 text-right text-sm tabular-nums">
-                    <dt className="text-muted-foreground">Sub-total</dt><dd>{peso(t.subtotal)}</dd>
-                    <dt className="text-muted-foreground">VAT amount</dt><dd>{peso(t.vatAmount)}</dd>
-                    <dt className="font-semibold">Total amount</dt><dd className="text-xl font-bold">{peso(t.totalAmount)}</dd>
+                    <dt className="text-muted-foreground">Sub-Total</dt><dd>{peso(t.subtotal)}</dd>
+                    <dt className="text-muted-foreground">VAT Amount</dt><dd>{peso(t.vatAmount)}</dd>
+                    <dt className="font-semibold">Total Amount</dt><dd className="text-xl font-bold">{peso(t.totalAmount)}</dd>
                   </dl>
                 );
               })()}
@@ -889,10 +889,10 @@ function PurchaseOrderPageContent() {
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>Signatories</CardTitle></CardHeader>
+          <CardHeader><CardTitle keepCase>Signatories</CardTitle></CardHeader>
           <CardContent className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             <div className="space-y-2">
-              <Label htmlFor="requisitioner">Requisitioner</Label>
+              <Label keepCase htmlFor="requisitioner">Requisitioner</Label>
               <Select value={requisitioner} onValueChange={setRequisitioner}>
                 <SelectTrigger id="requisitioner" className="h-10 w-full">
                   <SelectValue placeholder="Select staff..." />
@@ -911,13 +911,13 @@ function PurchaseOrderPageContent() {
                 </p>
               )}
             </div>
-            <div className="space-y-2"><Label htmlFor="preparedBy">Purchasing Officer</Label><Input id="preparedBy" value={preparedBy} onChange={(e) => setPreparedBy(e.target.value)} className="h-10" /></div>
-            <div className="space-y-2"><Label htmlFor="approvedBy">Authorized Signatory</Label><Input id="approvedBy" value={approvedBy} onChange={(e) => setApprovedBy(e.target.value)} className="h-10" /><Input value={approvedByTitle} onChange={(e) => setApprovedByTitle(e.target.value)} placeholder="Title" className="h-9 text-sm" /></div>
+            <div className="space-y-2"><Label keepCase htmlFor="preparedBy">Purchasing Officer</Label><Input id="preparedBy" value={preparedBy} onChange={(e) => setPreparedBy(e.target.value)} onBlur={() => setPreparedBy(normalizeText)} autoComplete="off" className="h-10" /></div>
+            <div className="space-y-2"><Label keepCase htmlFor="approvedBy">Authorized Signatory</Label><Input id="approvedBy" value={approvedBy} onChange={(e) => setApprovedBy(e.target.value)} onBlur={() => setApprovedBy(normalizeText)} autoComplete="off" className="h-10" /><Input value={approvedByTitle} onChange={(e) => setApprovedByTitle(e.target.value)} placeholder="Title" className="h-9 text-sm" /></div>
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>Payment Terms</CardTitle></CardHeader>
+          <CardHeader><CardTitle keepCase>Payment Terms</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <div className="flex flex-col items-start gap-1.5">
               <Select
@@ -973,7 +973,7 @@ function PurchaseOrderPageContent() {
 
       <Card className="min-w-0 2xl:sticky 2xl:top-4">
         <CardHeader>
-          <CardTitle>Preview</CardTitle>
+          <CardTitle keepCase>Preview</CardTitle>
           <PageSubtitle>What prints, updated as you type.</PageSubtitle>
         </CardHeader>
         <CardContent className="overflow-x-auto">

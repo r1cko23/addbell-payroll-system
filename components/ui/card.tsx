@@ -32,8 +32,9 @@ CardHeader.displayName = "CardHeader";
 
 const CardTitle = React.forwardRef<
   HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, children, ...props }, ref) => (
+  /** keepCase shows the text as written, e.g. "Project Details", instead of sentence case. */
+  React.HTMLAttributes<HTMLDivElement> & { keepCase?: boolean }
+>(({ className, keepCase, children, ...props }, ref) => (
   <div
     ref={ref}
     className={cn(
@@ -42,7 +43,7 @@ const CardTitle = React.forwardRef<
     )}
     {...props}
   >
-    {typeof children === "string" ? toSentenceCase(children) : children}
+    {typeof children === "string" && !keepCase ? toSentenceCase(children) : children}
   </div>
 ));
 CardTitle.displayName = "CardTitle";

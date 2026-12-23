@@ -21,14 +21,16 @@ const Label = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof LabelPrimitive.Root> &
     VariantProps<typeof labelVariants> & {
       required?: boolean
+      /** Show the text as written, e.g. "PO Number", instead of sentence case. */
+      keepCase?: boolean
     }
->(({ className, required, children, ...props }, ref) => (
+>(({ className, required, keepCase, children, ...props }, ref) => (
   <LabelPrimitive.Root
     ref={ref}
     className={cn(labelVariants(), className)}
     {...props}
   >
-    {typeof children === "string" ? toSentenceCase(children) : children}
+    {typeof children === "string" && !keepCase ? toSentenceCase(children) : children}
     {required ? <RequiredMark className="ml-0.5" /> : null}
   </LabelPrimitive.Root>
 ))

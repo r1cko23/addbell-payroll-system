@@ -16,21 +16,21 @@ export function purchaseOrderChanges(prev: PurchaseOrder, next: PurchaseOrder): 
   };
   const field = (label: string, read: (po: PurchaseOrder) => string | undefined) => compare(label, read(prev), read(next));
 
-  field("Linked client P.O.", (po) => po.clientPoNumber);
+  field("Linked Client P.O.", (po) => po.clientPoNumber);
   field("Date", (po) => po.date);
-  field("Vendor name", (po) => po.vendor.name);
-  field("Vendor contact", (po) => po.vendor.contactPerson);
+  field("Vendor Name", (po) => po.vendor.name);
+  field("Vendor Contact", (po) => po.vendor.contactPerson);
   field("Vendor TIN", (po) => po.vendor.tin);
-  field("Vendor address", (po) => po.vendor.address);
-  field("Vendor phone", (po) => po.vendor.phone);
-  field("Vendor email", (po) => po.vendor.email);
-  field("Company name", (po) => po.company.name);
+  field("Vendor Address", (po) => po.vendor.address);
+  field("Vendor Phone", (po) => po.vendor.phone);
+  field("Vendor Email", (po) => po.vendor.email);
+  field("Company Name", (po) => po.company.name);
   field("Company TIN", (po) => po.company.tin);
-  field("Company address", (po) => po.company.address);
-  field("Company phone", (po) => po.company.phone);
-  field("Company email", (po) => po.company.email);
-  field("Project title", (po) => po.projectTitle);
-  field("Deliver to", (po) => po.deliverTo);
+  field("Company Address", (po) => po.company.address);
+  field("Company Phone", (po) => po.company.phone);
+  field("Company Email", (po) => po.company.email);
+  field("Project Title", (po) => po.projectTitle);
+  field("Deliver To", (po) => po.deliverTo);
 
   // Pair lines by description first, so removing line 1 doesn't read as a change to every line after it.
   const unmatched = [...next.items];
@@ -51,11 +51,11 @@ export function purchaseOrderChanges(prev: PurchaseOrder, next: PurchaseOrder): 
   for (const added of unmatched) changes.push({ label: "Item added", before: "—", after: itemSummary(added) });
 
   field("VAT", (po) => PO_VAT_MODES.find((m) => m.value === po.vatMode)?.label);
-  field("Total amount", (po) => formatCurrency(total(po)));
-  field("Payment terms", (po) => po.paymentTerms.filter(Boolean).join(" | "));
+  field("Total Amount", (po) => formatCurrency(total(po)));
+  field("Payment Terms", (po) => po.paymentTerms.filter(Boolean).join(" | "));
   field("Requisitioner", (po) => po.requisitioner);
-  field("Purchasing officer", (po) => po.preparedBy);
-  field("Authorized signatory", (po) => po.approvedBy);
-  field("Signatory title", (po) => po.approvedByTitle);
+  field("Purchasing Officer", (po) => po.preparedBy);
+  field("Authorized Signatory", (po) => po.approvedBy);
+  field("Signatory Title", (po) => po.approvedByTitle);
   return changes;
 }

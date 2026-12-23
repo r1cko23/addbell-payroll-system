@@ -11,6 +11,7 @@ import {
 import { canReadPurchaseOrderJobCatalog } from "@/lib/purchase-order-access";
 import { schedulePoMasterlistSheetWriteback } from "@/lib/po-masterlist-sheet-writeback";
 import {
+  loadAddBellMasterlistJobs,
   nextAddBellSheetRow,
   resolveCompanyId,
   syncCatalogFromMasterlistJob,
@@ -132,18 +133,7 @@ export async function GET(req: NextRequest) {
           : [];
 
     const admin = getAdminClient();
-    const query = admin
-      .from("po_masterlist_jobs")
-      .select("*")
-      .eq("sheet_tab", ADD_BELL_MASTERLIST_TAB)
-      .order("sheet_row", { ascending: true });
-
-    const { data, error } = await query;
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-
-    const allJobs = (data ?? []) as PoMasterlistJob[];
+    const allJobs = await loadAddBellMasterlistJobs(admin);
 
     // One filter option per client identity (ignore punctuation/spacing variants).
     const clientSpellCounts = new Map<string, Map<string, number>>();

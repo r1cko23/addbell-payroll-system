@@ -3,7 +3,6 @@
  * Pure parsers are unit-tested; collectAddBellMasterlistRows talks to Google (readonly).
  */
 
-import { google } from "googleapis";
 import {
   displayClientName,
   isRejectedBillingClientName,
@@ -11,11 +10,12 @@ import {
   normalizeClientNameKey,
 } from "@/lib/billing-sheet-clients";
 import {
-  getPoMasterlistSpreadsheetId,
   isPoMasterlistSheetWritebackConfigured,
+  readPoMasterlistSheetValues,
 } from "@/lib/google-sheets-po-masterlist";
 import type { ProjectStatus } from "@/types/project";
 
+/** Label stored in po_masterlist_jobs.sheet_tab. The tab's name in Google Sheets can differ (now "ATSI"). */
 export const ADD_BELL_MASTERLIST_TAB = "ADD-BELL" as const;
 export const ADD_BELL_MASTERLIST_RANGE = "A:N" as const;
 
@@ -280,56 +280,15 @@ export function projectKeyFromTitleLocation(
   return `${nameKey}\u001f${locKey}`;
 }
 
-let readonlyMasterlistClient: ReturnType<typeof google.sheets> | null = null;
-
-function getReadonlyMasterlistSheetsClient() {
-  if (readonlyMasterlistClient) return readonlyMasterlistClient;
-
-  const clientEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL?.trim();
-  const privateKey = process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY?.replace(
-    /\\n/g,
-    "\n"
-  );
-  if (!clientEmail || !privateKey) {
-    throw new Error(
-      "Google Sheets is not configured. Set GOOGLE_SERVICE_ACCOUNT_EMAIL and GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY."
-    );
-  }
-
-  const auth = new google.auth.JWT({
-    email: clientEmail,
-    key: privateKey,
-    scopes: ["https://www.googleapis.com/auth/spreadsheets.readonly"],
-  });
-  readonlyMasterlistClient = google.sheets({ version: "v4", auth });
-  return readonlyMasterlistClient;
-}
-
 export function isAddBellMasterlistImportConfigured(): boolean {
   return isPoMasterlistSheetWritebackConfigured();
 }
 
-/** Fetch and parse the ADD-BELL tab only. */
+/** Fetch and parse the masterlist tab only. */
 export async function collectAddBellMasterlistRows(): Promise<
   ParsedAddBellMasterlistRow[]
 > {
-  const spreadsheetId = getPoMasterlistSpreadsheetId();
-  if (!spreadsheetId) {
-    throw new Error(
-      "Google Sheets P.O. masterlist is not configured. Set GOOGLE_SHEETS_PO_MASTERLIST_SPREADSHEET_ID."
-    );
-  }
-
-  const sheets = getReadonlyMasterlistSheetsClient();
-  const range = `'${ADD_BELL_MASTERLIST_TAB.replace(/'/g, "''")}'!${ADD_BELL_MASTERLIST_RANGE}`;
-  const response = await sheets.spreadsheets.values.get({
-    spreadsheetId,
-    range,
-    majorDimension: "ROWS",
-  });
-
-  const values = (response.data.values ?? []) as string[][];
-  return parseAddBellMasterlistRows(values);
+  return parseAddBellMasterlistRows(await readPoMasterlistSheetValues());
 }
 
 export { normalizeClientNameKey };

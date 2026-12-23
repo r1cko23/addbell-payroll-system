@@ -120,18 +120,6 @@ export function buildPoMasterlistSheetBatchValueRanges(
   }));
 }
 
-export function canMirrorPoMasterlistJob(job: {
-  sheet_tab: string | null;
-  sheet_row: number | null;
-}): job is { sheet_tab: string; sheet_row: number } {
-  return Boolean(
-    job.sheet_tab?.trim() &&
-      job.sheet_row != null &&
-      Number.isFinite(job.sheet_row) &&
-      job.sheet_row >= 1
-  );
-}
-
 export function poMasterlistSheetRowsEqual(
   left: PoMasterlistSheetRowSource,
   right: PoMasterlistSheetRowSource

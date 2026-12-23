@@ -3,13 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const QUOTA_ERROR_MESSAGE =
   "Quota exceeded for quota metric 'Write requests' and limit 'Write requests per minute per user' of service 'sheets.googleapis.com' for consumer 'project_number:66190440682'.";
 
-const { updateSheetRowMock, updateSheetRowsMock } = vi.hoisted(() => ({
+const { updateSheetRowMock, updateSheetRowsMock, readSheetMock } = vi.hoisted(() => ({
+  readSheetMock: vi.fn(),
   updateSheetRowMock: vi.fn(),
   updateSheetRowsMock: vi.fn(),
 }));
 
 vi.mock("@/lib/google-sheets-po-masterlist", () => ({
   isPoMasterlistSheetWritebackConfigured: () => true,
+  readPoMasterlistSheetValues: () => readSheetMock(),
   updatePoMasterlistSheetRow: (...args: unknown[]) => updateSheetRowMock(...args),
   updatePoMasterlistSheetRows: (...args: unknown[]) =>
     updateSheetRowsMock(...args),
@@ -53,6 +55,16 @@ type JobRow = {
   sheet_sync_error: string | null;
   updated_at: string;
 };
+
+/** The sheet as Google returns it: two title rows, headers on row 3, then one row per P.O. */
+function sheetWith(...poNumbers: string[]): string[][] {
+  return [
+    ["MASTERLIST"],
+    [],
+    ["P.O. DATE", "P.O. RECEIVED DATE", "P.O. NUMBER", "P.O. AMOUNT", "PROJECT TITLE", "CLIENT"],
+    ...poNumbers.map((po) => ["15-Jan-2026", "", po, "₱900.00", "Civil works", "Acme"]),
+  ];
+}
 
 function googleWriteCount() {
   return updateSheetRowMock.mock.calls.length + updateSheetRowsMock.mock.calls.length;
@@ -233,6 +245,8 @@ describe("P.O. masterlist sheet writeback quota", () => {
   beforeEach(() => {
     updateSheetRowMock.mockReset();
     updateSheetRowsMock.mockReset();
+    readSheetMock.mockReset();
+    readSheetMock.mockResolvedValue(sheetWith("PO-4", "PO-5", "PO-6"));
     updateSheetRowMock.mockResolvedValue(undefined);
     updateSheetRowsMock.mockResolvedValue(undefined);
     resetPoMasterlistSheetWritebackRuntimeState();
@@ -325,6 +339,27 @@ describe("P.O. masterlist sheet writeback quota", () => {
     }
   });
 
+  it("writes to the row a P.O. moved to, never over the P.O. now on its old row", async () => {
+    readSheetMock.mockResolvedValue(sheetWith("PO-NEW", "PO-4", "PO-5"));
+    const queue = [makeQueueItem("q-1", "job-1", "2026-09-13T13:00:00.000Z")];
+    await flushPoMasterlistSheetWritebackQueue({
+      admin: createFakeAdmin({ queue, jobs: [makeJob("job-1", 4)] }) as never,
+    });
+    expect(updateSheetRowsMock.mock.calls[0]?.[0]).toMatchObject([{ sheetRow: 5 }]);
+    expect(queue[0]?.status).toBe("done");
+  });
+
+  it("writes nothing when the P.O. is no longer in the sheet", async () => {
+    readSheetMock.mockResolvedValue(sheetWith("PO-NEW", "PO-5"));
+    const queue = [makeQueueItem("q-1", "job-1", "2026-09-13T13:00:00.000Z")];
+    const result = await flushPoMasterlistSheetWritebackQueue({
+      admin: createFakeAdmin({ queue, jobs: [makeJob("job-1", 4)] }) as never,
+    });
+    expect(googleWriteCount()).toBe(0);
+    expect(result.failed).toBe(1);
+    expect(queue[0]?.last_error).toMatch(/Couldn't tell which row/);
+  });
+
   it("writes nothing when the queue is empty", async () => {
     const result = await flushPoMasterlistSheetWritebackQueue({
       admin: createFakeAdmin({ queue: [], jobs: [] }) as never,
@@ -401,6 +436,15 @@ describe("P.O. masterlist sheet writeback quota", () => {
     const writesAfterFirstFlush = googleWriteCount();
     await flushPoMasterlistSheetWritebackQueue({ admin, limit: 20 });
     expect(googleWriteCount()).toBeGreaterThan(writesAfterFirstFlush);
+  });
+
+  it("re-queues an item left processing by a run that was cut off, but not one still running", async () => {
+    const stuck = { ...makeQueueItem("q-1", "job-1", "2026-09-13T13:00:00.000Z"), status: "processing", updated_at: "2026-09-13T13:26:33.991Z" };
+    const running = { ...makeQueueItem("q-2", "job-2", "2026-09-13T13:00:00.000Z"), status: "processing", updated_at: new Date().toISOString() };
+    const admin = createFakeAdmin({ queue: [stuck, running], jobs: [] }) as never;
+    await enqueuePoMasterlistSheetWriteback("job-1", admin);
+    await enqueuePoMasterlistSheetWriteback("job-2", admin);
+    expect([stuck.status, running.status]).toEqual(["pending", "processing"]);
   });
 
   it("re-queues a failed item that already burned all quota attempts", async () => {

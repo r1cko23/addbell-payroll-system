@@ -33,3 +33,11 @@ A group with a cheque on only some requests can still be on purpose: a request p
 ## 4. Docs from the GP-HRIS fork are stale
 
 Much of `docs/` (and `docs/privacy/`, which names Green Pasture) predates Addbell. When a doc and the code disagree, the code wins.
+
+## 5. Masterlist sheet row numbers and tab names change
+
+People insert and delete rows in the P.O. masterlist sheet, and rename its tab ("ADD-BELL" became "ATSI" in late 2026, which stopped the sync). Matching jobs by `sheet_row` would have overwritten about 159 jobs with another job's P.O. while keeping their old project links.
+
+- The tab is found by its Google ID in `lib/google-sheets-po-masterlist.ts`. `sheet_tab = 'ADD-BELL'` in the database is only an internal label.
+- Match rows to jobs with `lib/po-masterlist-sheet-match.ts`, never by `sheet_row` alone. That goes for writing to the sheet too.
+- Load jobs with `loadAddBellMasterlistJobs`. A plain select stops at 1,000 rows, and the missing jobs would be added again as duplicates.

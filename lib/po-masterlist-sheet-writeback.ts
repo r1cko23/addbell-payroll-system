@@ -5,6 +5,8 @@
  * - Google Sheet is the source of truth on pull.
  * - App saves still enqueue an async sheet write so webapp entries reach the sheet.
  * - Callers must NOT await the Google round-trip on the user request path.
+ * - Before writing, the job's row is looked up in the sheet: rows move when people
+ *   insert or delete lines, and a stale row number would overwrite another P.O.
  * - A diverged sheet row cancels pending writeback so the app cannot overwrite it.
  * - Sheets write-quota errors abort the flush, keep items retryable, and cool down
  *   for the per-minute quota window instead of hammering remaining rows.
@@ -13,11 +15,11 @@
 import { getAdminClient } from "@/lib/fund-request-api";
 import {
   isPoMasterlistSheetWritebackConfigured,
+  readPoMasterlistSheetValues,
   updatePoMasterlistSheetRows,
 } from "@/lib/google-sheets-po-masterlist";
 import {
   buildPoMasterlistSheetRowValues,
-  canMirrorPoMasterlistJob,
   poMasterlistSheetRowFingerprint,
 } from "@/lib/po-masterlist-sheet-row";
 import {
@@ -25,11 +27,20 @@ import {
   recordPoMasterlistSheetWritebackFailure,
   recordPoMasterlistSheetWritebackSuccess,
 } from "@/lib/platform-runtime-metrics";
+import { nextAddBellSheetRow } from "@/lib/po-masterlist-job-sync";
+import { parseAddBellMasterlistRows } from "@/lib/po-masterlist-sheet-import";
+import {
+  sheetRowForWriteback,
+  toSheetMatchJob,
+  toSheetMatchRow,
+} from "@/lib/po-masterlist-sheet-match";
 import type { PoMasterlistJob } from "@/types/po-masterlist";
 
 const DEFAULT_FLUSH_LIMIT = 50;
 const MAX_ATTEMPTS = 5;
 const WRITE_QUOTA_COOLDOWN_MS = 60_000;
+/** Longer than any run can last, so an older "processing" item was cut off. */
+const STUCK_PROCESSING_MS = 15 * 60_000;
 
 let quotaCooldownUntilMs = 0;
 let flushInFlight = false;
@@ -112,7 +123,7 @@ export async function enqueuePoMasterlistSheetWriteback(
 ): Promise<{ queueId: string; created: boolean }> {
   const { data: existing, error: existingError } = await admin
     .from("po_masterlist_sheet_writeback_queue")
-    .select("id, status")
+    .select("id, status, updated_at")
     .eq("job_id", jobId)
     .in("status", ["pending", "processing", "failed"])
     .order("created_at", { ascending: false })
@@ -124,7 +135,10 @@ export async function enqueuePoMasterlistSheetWriteback(
   }
 
   if (existing?.id) {
-    if (existing.status === "failed") {
+    const stuck =
+      existing.status === "processing" &&
+      Date.now() - new Date(existing.updated_at as string).getTime() > STUCK_PROCESSING_MS;
+    if (existing.status === "failed" || stuck) {
       const { error: resetError } = await admin
         .from("po_masterlist_sheet_writeback_queue")
         .update({
@@ -360,17 +374,56 @@ async function loadMirrorableJob(
   }
 
   const job = asJob(jobRow as Record<string, unknown>);
-  if (!canMirrorPoMasterlistJob(job)) {
+  if (!job.sheet_tab?.trim()) {
     await markItemHardFailed(
       admin,
       item,
       originalAttempts,
-      "Job is missing sheet_tab/sheet_row; cannot mirror without a linked sheet coordinate."
+      "Job is missing sheet_tab; it isn't part of the masterlist sheet."
     );
     return null;
   }
 
   return job;
+}
+
+/** Settle each job's sheet row against the sheet as it is now. Jobs whose row can't be told are failed, not written. */
+async function placeWrites(
+  admin: AdminClient,
+  writes: ClaimedWrite[]
+): Promise<(ClaimedWrite & { sheetRow: number })[]> {
+  const values = await readPoMasterlistSheetValues();
+  const rows = parseAddBellMasterlistRows(values).map(toSheetMatchRow);
+  if (rows.length === 0) throw new Error("Couldn't read the P.O. masterlist rows from the Google Sheet.");
+  const isBlankRow = (sheetRow: number) =>
+    !(values[sheetRow - 1] ?? []).some((cell) => String(cell ?? "").trim());
+
+  const placed: (ClaimedWrite & { sheetRow: number })[] = [];
+  let nextRow: number | null = null;
+  for (const write of writes) {
+    let target = sheetRowForWriteback(toSheetMatchJob(write.job), rows, isBlankRow);
+    if (target === "new") {
+      nextRow ??= Math.max(values.length + 1, (await nextAddBellSheetRow(admin)) ?? 0);
+      target = nextRow;
+      nextRow += 1;
+      const { error } = await admin
+        .from("po_masterlist_jobs")
+        .update({ sheet_row: target })
+        .eq("id", write.job.id);
+      if (error) throw new Error(error.message);
+    }
+    if (target == null || placed.some((other) => other.sheetRow === target)) {
+      await markItemHardFailed(
+        admin,
+        write.item,
+        write.originalAttempts,
+        "Couldn't tell which row this P.O. is on in the Google Sheet, so nothing was written. Sync with Google Sheets, then save it again."
+      );
+      continue;
+    }
+    placed.push({ ...write, sheetRow: target });
+  }
+  return placed;
 }
 
 async function processClaimedBatch(
@@ -385,7 +438,7 @@ async function processClaimedBatch(
   let succeeded = 0;
   let failed = 0;
   let skipped = 0;
-  const writes: ClaimedWrite[] = [];
+  let writes: ClaimedWrite[] = [];
 
   for (const item of claimed) {
     const originalAttempts = item.attempts;
@@ -409,10 +462,14 @@ async function processClaimedBatch(
   }
 
   try {
+    const placed = await placeWrites(admin, writes);
+    failed += writes.length - placed.length;
+    writes = placed;
+    if (writes.length === 0) return { succeeded, failed, skipped, hitQuota: false };
+
     await updatePoMasterlistSheetRows(
-      writes.map(({ job }) => ({
-        sheetTab: job.sheet_tab as string,
-        sheetRow: job.sheet_row as number,
+      placed.map(({ job, sheetRow }) => ({
+        sheetRow,
         values: buildPoMasterlistSheetRowValues(job),
       }))
     );

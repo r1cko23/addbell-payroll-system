@@ -103,7 +103,8 @@ export async function ensureProjectForMasterlistJob(
 
   const { data: existingCodes, error: codesError } = await admin
     .from("projects")
-    .select("code");
+    .select("code")
+    .ilike("code", `${poNumber}%`); // only possible clashes; the API returns at most 1,000 rows
   if (codesError) throw new Error(codesError.message);
 
   const used = new Set<string>();
@@ -163,6 +164,25 @@ export async function syncCatalogFromMasterlistJob(
   }
 
   return { clientId, projectId };
+}
+
+const JOB_PAGE = 1000;
+
+/** Every masterlist job, in sheet order. Reads in pages because the API returns at most 1,000 rows. */
+export async function loadAddBellMasterlistJobs(admin: AdminClient): Promise<PoMasterlistJob[]> {
+  const jobs: PoMasterlistJob[] = [];
+  for (let from = 0; ; from += JOB_PAGE) {
+    const { data, error } = await admin
+      .from("po_masterlist_jobs")
+      .select("*")
+      .eq("sheet_tab", ADD_BELL_MASTERLIST_TAB)
+      .order("sheet_row", { ascending: true })
+      .order("id")
+      .range(from, from + JOB_PAGE - 1);
+    if (error) throw new Error(error.message);
+    jobs.push(...((data ?? []) as unknown as PoMasterlistJob[]));
+    if ((data?.length ?? 0) < JOB_PAGE) return jobs;
+  }
 }
 
 export async function nextAddBellSheetRow(

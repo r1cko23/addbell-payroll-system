@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   buildPoMasterlistSheetBatchValueRanges,
   buildPoMasterlistSheetRowValues,
-  canMirrorPoMasterlistJob,
   formatPoMasterlistSheetAmount,
   formatPoMasterlistSheetDate,
   poMasterlistSheetRowsEqual,
@@ -77,18 +76,6 @@ describe("po masterlist sheet row mapping", () => {
         values: [["b"]],
       },
     ]);
-  });
-
-  it("requires sheet_tab and sheet_row before mirroring", () => {
-    expect(
-      canMirrorPoMasterlistJob({ sheet_tab: "Tab", sheet_row: 4 })
-    ).toBe(true);
-    expect(
-      canMirrorPoMasterlistJob({ sheet_tab: null, sheet_row: 4 })
-    ).toBe(false);
-    expect(
-      canMirrorPoMasterlistJob({ sheet_tab: "Tab", sheet_row: null })
-    ).toBe(false);
   });
 
   it("treats an app row and sheet row as equal after formatting", () => {

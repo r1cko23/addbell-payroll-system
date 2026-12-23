@@ -1,5 +1,5 @@
 /**
- * Write-only Google Sheets client for the client P.O. masterlist workbook.
+ * Google Sheets client for the client P.O. masterlist workbook.
  * Kept separate from billing invoice lookup (which stays spreadsheets.readonly).
  */
 
@@ -10,6 +10,8 @@ import {
 } from "@/lib/po-masterlist-sheet-row";
 import { recordGoogleSpreadsheetValuesUpdateCall } from "@/lib/platform-runtime-metrics";
 
+/** The "ATSI" tab (once named "ADD-BELL"). Its ID stays the same when someone renames it. */
+const PO_MASTERLIST_TAB_ID = 713106972;
 const WRITE_SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 
 let masterlistSheetsClient: ReturnType<typeof google.sheets> | null = null;
@@ -51,28 +53,56 @@ export function isPoMasterlistSheetWritebackConfigured(): boolean {
   );
 }
 
+function requirePoMasterlistSpreadsheetId(): string {
+  const spreadsheetId = getPoMasterlistSpreadsheetId();
+  if (!spreadsheetId) {
+    throw new Error(
+      "Google Sheets P.O. masterlist is not configured. Set GOOGLE_SHEETS_PO_MASTERLIST_SPREADSHEET_ID."
+    );
+  }
+  return spreadsheetId;
+}
+
+async function getPoMasterlistTabName(spreadsheetId: string): Promise<string> {
+  const { data } = await getMasterlistSheetsClient().spreadsheets.get({
+    spreadsheetId,
+    fields: "sheets.properties(sheetId,title)",
+  });
+  const title = data.sheets?.find((s) => s.properties?.sheetId === PO_MASTERLIST_TAB_ID)?.properties?.title;
+  if (!title) {
+    throw new Error("The P.O. masterlist tab was deleted from the Google Sheet, so the app can't sync with it.");
+  }
+  return title;
+}
+
+/** Every cell of the masterlist tab, columns A to N, as shown in the sheet. */
+export async function readPoMasterlistSheetValues(): Promise<string[][]> {
+  const spreadsheetId = requirePoMasterlistSpreadsheetId();
+  const tab = await getPoMasterlistTabName(spreadsheetId);
+  const { data } = await getMasterlistSheetsClient().spreadsheets.values.get({
+    spreadsheetId,
+    range: `'${tab.replace(/'/g, "''")}'!${PO_MASTERLIST_SHEET_RANGE_COLUMNS}`,
+    majorDimension: "ROWS",
+  });
+  return (data.values ?? []) as string[][];
+}
+
 export type PoMasterlistSheetRowWrite = {
-  sheetTab: string;
   sheetRow: number;
   values: string[];
 };
 
 function assertPoMasterlistSheetRowWrite(params: PoMasterlistSheetRowWrite): {
-  sheetTab: string;
   sheetRow: number;
   values: string[];
 } {
-  const sheetTab = params.sheetTab.trim();
-  if (!sheetTab) {
-    throw new Error("sheetTab is required for masterlist writeback.");
-  }
   if (!Number.isFinite(params.sheetRow) || params.sheetRow < 1) {
     throw new Error("sheetRow must be a 1-based row index.");
   }
   if (params.values.length === 0) {
     throw new Error("values must include at least one cell.");
   }
-  return { sheetTab, sheetRow: params.sheetRow, values: params.values };
+  return { sheetRow: params.sheetRow, values: params.values };
 }
 
 /**
@@ -84,28 +114,25 @@ export async function updatePoMasterlistSheetRows(
 ): Promise<void> {
   if (rows.length === 0) return;
 
-  const spreadsheetId = getPoMasterlistSpreadsheetId();
-  if (!spreadsheetId) {
-    throw new Error(
-      "Google Sheets P.O. masterlist is not configured. Set GOOGLE_SHEETS_PO_MASTERLIST_SPREADSHEET_ID."
-    );
-  }
-
+  const spreadsheetId = requirePoMasterlistSpreadsheetId();
   const normalized = rows.map(assertPoMasterlistSheetRowWrite);
   const sheets = getMasterlistSheetsClient();
+  const sheetTab = await getPoMasterlistTabName(spreadsheetId);
 
   recordGoogleSpreadsheetValuesUpdateCall();
   await sheets.spreadsheets.values.batchUpdate({
     spreadsheetId,
     requestBody: {
       valueInputOption: "USER_ENTERED",
-      data: buildPoMasterlistSheetBatchValueRanges(normalized),
+      data: buildPoMasterlistSheetBatchValueRanges(
+        normalized.map((row) => ({ sheetTab, ...row }))
+      ),
     },
   });
 }
 
 /**
- * Push one full masterlist row (A:N) to a known sheet_tab + sheet_row.
+ * Push one full masterlist row (A:N) to a known sheet row.
  * Caller must already have committed the job in Postgres.
  */
 export async function updatePoMasterlistSheetRow(

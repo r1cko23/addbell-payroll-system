@@ -6,6 +6,7 @@ import { getAdminClient } from "@/lib/fund-request-api";
 import { mergePermissions } from "@/lib/permissions";
 import { isAddBellMasterlistImportConfigured } from "@/lib/po-masterlist-sheet-import";
 import { pullPoMasterlistFromSheet } from "@/lib/po-masterlist-sheet-pull";
+import { flushPoMasterlistSheetWritebackQueue } from "@/lib/po-masterlist-sheet-writeback";
 import { normalizeUserRole } from "@/lib/user-roles";
 
 export { dynamic } from "@/lib/api-route-segment";
@@ -64,7 +65,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const result = await pullPoMasterlistFromSheet(getAdminClient());
+    const admin = getAdminClient();
+    const result = await pullPoMasterlistFromSheet(admin);
+    // Send app edits still waiting for the sheet, such as ones whose own save was cut off.
+    await flushPoMasterlistSheetWritebackQueue({ admin }).catch((err) =>
+      console.error("[po-masterlist-sheet-pull] flush failed", err instanceof Error ? err.message : err)
+    );
     return NextResponse.json({ ok: true, ...result });
   } catch (err: unknown) {
     return NextResponse.json(

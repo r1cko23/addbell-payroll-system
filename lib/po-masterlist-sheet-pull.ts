@@ -1,10 +1,18 @@
 import type { getAdminClient } from "@/lib/fund-request-api";
 import {
-  ADD_BELL_MASTERLIST_TAB,
   collectAddBellMasterlistRows,
   type ParsedAddBellMasterlistRow,
 } from "@/lib/po-masterlist-sheet-import";
-import { syncCatalogFromMasterlistJob } from "@/lib/po-masterlist-job-sync";
+import {
+  loadAddBellMasterlistJobs,
+  syncCatalogFromMasterlistJob,
+} from "@/lib/po-masterlist-job-sync";
+import {
+  matchPoMasterlistJobs,
+  sheetSourceFromParsedRow,
+  toSheetMatchJob,
+  toSheetMatchRow,
+} from "@/lib/po-masterlist-sheet-match";
 import {
   cancelPoMasterlistSheetWriteback,
   enqueuePoMasterlistSheetWriteback,
@@ -13,7 +21,7 @@ import {
   poMasterlistSheetRowFingerprint,
   poMasterlistSheetRowsEqual,
 } from "@/lib/po-masterlist-sheet-row";
-import type { PoMasterlistJob, PoMasterlistSheetRowSource } from "@/types/po-masterlist";
+import type { PoMasterlistJob } from "@/types/po-masterlist";
 
 export type PoMasterlistPullDecision =
   | "insert"
@@ -77,70 +85,6 @@ export function decidePoMasterlistPullAction(args: {
   return "update";
 }
 
-function coerceAmount(value: unknown): number | null {
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value === "string" && value.trim()) {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : null;
-  }
-  return null;
-}
-
-function sheetSourceFromParsedRow(
-  row: ParsedAddBellMasterlistRow
-): PoMasterlistSheetRowSource {
-  return {
-    po_date: row.poDate,
-    po_received_date: row.poReceivedDate,
-    po_number: row.poNumber,
-    po_amount: row.poAmount,
-    project_title: row.projectTitle,
-    client_name: row.clientName,
-    location: row.location,
-    payment_terms: row.paymentTerms,
-    cari: row.cari,
-    cari_expiry: row.cariExpiry,
-    project_status: row.projectStatus,
-    payment_status: row.paymentStatus,
-    invoice_numbers: row.invoiceNumbers,
-    general_remarks: row.generalRemarks,
-  };
-}
-
-function sheetSourceFromExistingJob(job: {
-  po_number: string;
-  po_date: string | null;
-  po_received_date: string | null;
-  po_amount: number | string | null;
-  project_title: string | null;
-  client_name: string | null;
-  location: string | null;
-  payment_terms: string | null;
-  cari: string | null;
-  cari_expiry: string | null;
-  project_status: string | null;
-  payment_status: string | null;
-  invoice_numbers: string | null;
-  general_remarks: string | null;
-}): PoMasterlistSheetRowSource {
-  return {
-    po_date: job.po_date,
-    po_received_date: job.po_received_date,
-    po_number: job.po_number,
-    po_amount: coerceAmount(job.po_amount),
-    project_title: job.project_title,
-    client_name: job.client_name,
-    location: job.location,
-    payment_terms: job.payment_terms,
-    cari: job.cari,
-    cari_expiry: job.cari_expiry,
-    project_status: job.project_status,
-    payment_status: job.payment_status,
-    invoice_numbers: job.invoice_numbers,
-    general_remarks: job.general_remarks,
-  };
-}
-
 function jobPayloadFromSheetRow(
   row: ParsedAddBellMasterlistRow,
   syncedAt: string
@@ -182,31 +126,19 @@ export type PullPoMasterlistResult = {
   errors: number;
 };
 
-const EXISTING_JOB_COLUMNS =
-  "id, sheet_tab, sheet_row, updated_at, sheet_synced_at, sheet_sync_fingerprint, po_number, po_date, po_received_date, po_amount, project_title, client_name, location, payment_terms, cari, cari_expiry, project_status, payment_status, invoice_numbers, general_remarks";
+const WRITE_BATCH = 100;
+const PARALLEL_WRITES = 10;
 
-type ExistingCompareJob = {
-  id: string;
-  sheet_tab: string | null;
-  sheet_row: number | null;
-  updated_at: string;
-  sheet_synced_at: string | null;
-  sheet_sync_fingerprint: string | null;
-  po_number: string;
-  po_date: string | null;
-  po_received_date: string | null;
-  po_amount: number | string | null;
-  project_title: string | null;
-  client_name: string | null;
-  location: string | null;
-  payment_terms: string | null;
-  cari: string | null;
-  cari_expiry: string | null;
-  project_status: string | null;
-  payment_status: string | null;
-  invoice_numbers: string | null;
-  general_remarks: string | null;
-};
+/** Let go of old row numbers first, so jobs can take their new rows without hitting the unique index. */
+async function releaseSheetRows(admin: ReturnType<typeof getAdminClient>, jobIds: string[]) {
+  for (let i = 0; i < jobIds.length; i += WRITE_BATCH) {
+    const { error } = await admin
+      .from("po_masterlist_jobs")
+      .update({ sheet_row: null })
+      .in("id", jobIds.slice(i, i + WRITE_BATCH));
+    if (error) throw new Error(error.message);
+  }
+}
 
 export async function pullPoMasterlistFromSheet(
   admin: ReturnType<typeof getAdminClient>
@@ -222,19 +154,30 @@ export async function pullPoMasterlistFromSheet(
     errors: 0,
   };
 
-  const { data: existingJobs, error: loadError } = await admin
-    .from("po_masterlist_jobs")
-    .select(EXISTING_JOB_COLUMNS)
-    .eq("sheet_tab", ADD_BELL_MASTERLIST_TAB);
-  if (loadError) throw new Error(loadError.message);
+  const jobs = await loadAddBellMasterlistJobs(admin);
+  const jobById = new Map(jobs.map((job) => [job.id, job]));
+  const jobByRow = new Map(
+    [...matchPoMasterlistJobs(rows.map(toSheetMatchRow), jobs.map(toSheetMatchJob))].map(
+      ([sheetRow, match]) => [sheetRow, jobById.get(match.id)!]
+    )
+  );
 
-  const byCoords = new Map<string, ExistingCompareJob>();
-  for (const job of (existingJobs ?? []) as ExistingCompareJob[]) {
-    if (job.sheet_tab && job.sheet_row != null) {
-      byCoords.set(`${job.sheet_tab}:${job.sheet_row}`, job);
-    }
+  const stillInSheet = new Set([...jobByRow.values()].map((job) => job.id));
+  const usedRows = new Set(rows.map((row) => row.sheetRow));
+  const moved = [...jobByRow].filter(([sheetRow, job]) => job.sheet_row !== sheetRow).map(([, job]) => job);
+  // Not in the sheet (deleted there, or created here and not written yet) while another P.O. is on its row.
+  const displaced = jobs.filter(
+    (job) => !stillInSheet.has(job.id) && job.sheet_row != null && usedRows.has(job.sheet_row)
+  );
+  await releaseSheetRows(
+    admin,
+    [...moved, ...displaced].filter((job) => job.sheet_row != null).map((job) => job.id)
+  );
+  for (const job of displaced) {
+    if (!job.sheet_synced_at) await enqueuePoMasterlistSheetWriteback(job.id, admin);
   }
 
+  const inSyncPatches: { id: string; patch: Record<string, string | number | null> }[] = [];
   const syncedAt = new Date().toISOString();
 
   for (const row of rows) {
@@ -244,16 +187,15 @@ export async function pullPoMasterlistFromSheet(
       projectStatus: row.projectStatus,
       paymentStatus: row.paymentStatus,
     });
-    const existing = byCoords.get(`${row.sheetTab}:${row.sheetRow}`) ?? null;
+    const existing = jobByRow.get(row.sheetRow) ?? null;
     const sheetSource = sheetSourceFromParsedRow(row);
-    const appSource = existing ? sheetSourceFromExistingJob(existing) : null;
     const sheetMatchesApp = Boolean(
-      existing && appSource && poMasterlistSheetRowsEqual(sheetSource, appSource)
+      existing && poMasterlistSheetRowsEqual(sheetSource, existing)
     );
     const sheetFingerprint = poMasterlistSheetRowFingerprint(sheetSource);
     const lastFingerprint = existing?.sheet_sync_fingerprint ?? null;
-    const appFingerprint = appSource
-      ? poMasterlistSheetRowFingerprint(appSource)
+    const appFingerprint = existing
+      ? poMasterlistSheetRowFingerprint(existing)
       : null;
     const action = decidePoMasterlistPullAction({
       existing,
@@ -278,23 +220,25 @@ export async function pullPoMasterlistFromSheet(
     if (action === "skip_in_sync") {
       result.skippedInSync += 1;
       if (existing) {
-        const patch: Record<string, string | null> = {
-          sheet_sync_error: null,
-          sheet_sync_fingerprint: sheetFingerprint,
-        };
+        const patch: Record<string, string | number | null> = {};
+        if (existing.sheet_row !== row.sheetRow) patch.sheet_row = row.sheetRow;
+        if (existing.sheet_sync_error) patch.sheet_sync_error = null;
+        if (existing.sheet_sync_fingerprint !== sheetFingerprint) {
+          patch.sheet_sync_fingerprint = sheetFingerprint;
+        }
         if (existing.updated_at > (existing.sheet_synced_at ?? "")) {
           patch.sheet_synced_at = existing.updated_at;
         }
-        await admin
-          .from("po_masterlist_jobs")
-          .update(patch)
-          .eq("id", existing.id);
+        if (Object.keys(patch).length > 0) inSyncPatches.push({ id: existing.id, patch });
       }
       continue;
     }
     if (action === "skip_app_newer") {
       result.skippedAppNewer += 1;
       if (existing?.id) {
+        if (existing.sheet_row !== row.sheetRow) {
+          inSyncPatches.push({ id: existing.id, patch: { sheet_row: row.sheetRow } });
+        }
         await enqueuePoMasterlistSheetWriteback(existing.id, admin);
       }
       continue;
@@ -339,6 +283,19 @@ export async function pullPoMasterlistFromSheet(
         row.poNumber,
         err instanceof Error ? err.message : err
       );
+    }
+  }
+
+  for (let i = 0; i < inSyncPatches.length; i += PARALLEL_WRITES) {
+    const outcomes = await Promise.all(
+      inSyncPatches
+        .slice(i, i + PARALLEL_WRITES)
+        .map(({ id, patch }) => admin.from("po_masterlist_jobs").update(patch).eq("id", id))
+    );
+    for (const { error } of outcomes) {
+      if (!error) continue;
+      result.errors += 1;
+      console.error("[po-masterlist-sheet-pull] row number not saved", error.message);
     }
   }
 

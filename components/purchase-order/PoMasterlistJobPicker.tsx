@@ -25,10 +25,13 @@ import { cn } from "@/lib/utils";
 import type { PoMasterlistJob } from "@/types/po-masterlist";
 
 const SEARCH_DEBOUNCE_MS = 250;
+const NOT_LINKED_LABEL = "Don't link yet — For completion of details";
 
 type PoMasterlistJobPickerProps = {
   selectedJob: PoMasterlistJob | null;
   onSelect: (job: PoMasterlistJob | null) => void;
+  /** "Don't link yet" was chosen, so the button says so. */
+  notLinkedYet?: boolean;
   enabled?: boolean;
   className?: string;
 };
@@ -36,6 +39,7 @@ type PoMasterlistJobPickerProps = {
 export function PoMasterlistJobPicker({
   selectedJob,
   onSelect,
+  notLinkedYet = false,
   enabled = true,
   className,
 }: PoMasterlistJobPickerProps) {
@@ -66,7 +70,9 @@ export function PoMasterlistJobPicker({
 
   const triggerLabel = selectedJob
     ? formatInternalPoJobPickerLabel(selectedJob)
-    : "Search P.O. number, title, or location…";
+    : notLinkedYet
+      ? NOT_LINKED_LABEL
+      : "Search P.O. number, title, or location…";
 
   return (
     <DropdownMenu
@@ -83,12 +89,14 @@ export function PoMasterlistJobPicker({
           className={cn(
             dbFilterSelect,
             "w-full min-w-0 justify-between font-normal sm:w-[28rem]",
-            !selectedJob && "text-muted-foreground",
+            !selectedJob && !notLinkedYet && "text-muted-foreground",
             className
           )}
           aria-label={
             selectedJob
               ? `Selected project ${triggerLabel}`
+              : notLinkedYet
+                ? NOT_LINKED_LABEL
               : "Search project by P.O. number, title, or location"
           }
         >
@@ -122,7 +130,7 @@ export function PoMasterlistJobPicker({
           className="text-muted-foreground"
           onSelect={() => onSelect(null)}
         >
-          Don't link yet — For completion of details
+          {NOT_LINKED_LABEL}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         {isError ? (

@@ -177,79 +177,56 @@ describe("internal PO project source", () => {
 });
 
 describe("internal PO save guard", () => {
-  const vendorOk = {
+  const line = { description: "Cement", qty: "10 bags", unitPrice: 100 };
+  const ok = {
     vendorId: "vendor-1",
-    poNumber: "PROJ-VEND-2026-0001",
+    poNumber: "ADDPO-2612-2201",
     projectTitle: "Site electrical",
+    selectedJob: { id: "job-1" },
+    notLinkedYet: false,
+    items: [line],
+    paymentTerms: ["30 DAYS"],
   };
 
-  it("allows an unlinked PO when title is filled, and a linked PO with a job even if title is blank", () => {
-    expect(
-      internalPoSaveError({
-        ...vendorOk,
-        selectedJob: null,
-      })
-    ).toBeNull();
-    expect(
-      internalPoSaveError({
-        ...vendorOk,
-        selectedJob: { id: "job-1" },
-      })
-    ).toBeNull();
-    expect(
-      internalPoSaveError({
-        ...vendorOk,
-        projectTitle: "",
-        selectedJob: { id: "job-1" },
-      })
-    ).toBeNull();
+  it("allows a complete PO, linked or marked as not linked yet", () => {
+    expect(internalPoSaveError(ok)).toBeNull();
+    expect(internalPoSaveError({ ...ok, projectTitle: "" })).toBeNull();
+    expect(internalPoSaveError({ ...ok, selectedJob: null, notLinkedYet: true })).toBeNull();
   });
 
-  it("requires a project title when nothing is linked, and still requires vendor and PO number", () => {
+  it("requires a choice under Link Project", () => {
+    expect(internalPoSaveError({ ...ok, selectedJob: null })).toBe(
+      "Link a project, or choose Don't link yet."
+    );
+  });
+
+  it("requires a typed project title when not linked yet", () => {
     expect(
-      internalPoSaveError({
-        ...vendorOk,
-        projectTitle: "  ",
-        selectedJob: null,
-      })
+      internalPoSaveError({ ...ok, selectedJob: null, notLinkedYet: true, projectTitle: "  " })
     ).toBe("Enter a project title.");
-    expect(
-      internalPoSaveError({
-        vendorId: "",
-        poNumber: "X",
-        projectTitle: "A",
-        selectedJob: null,
-      })
-    ).toBe("Select or add a vendor.");
-    expect(
-      internalPoSaveError({
-        vendorId: "vendor-1",
-        poNumber: "  ",
-        projectTitle: "A",
-        selectedJob: null,
-      })
-    ).toBe("Generate a PO number first.");
   });
 
-  it("rejects a typed vendor name when no vendor record is selected", () => {
-    expect(
-      internalPoSaveError({
-        vendorId: "",
-        vendorName: "Acme Supply Co",
-        poNumber: "ADDPO-2609-0101",
-        projectTitle: "Site electrical",
-        selectedJob: null,
-      })
-    ).toBe("Select or add a vendor.");
-    expect(
-      internalPoSaveError({
-        vendorId: "   ",
-        vendorName: "Acme Supply Co",
-        poNumber: "ADDPO-2609-0101",
-        projectTitle: "Site electrical",
-        selectedJob: null,
-      })
-    ).toBe("Select or add a vendor.");
+  it("requires a vendor record and a PO number", () => {
+    expect(internalPoSaveError({ ...ok, vendorId: "   " })).toBe("Select or add a vendor.");
+    expect(internalPoSaveError({ ...ok, poNumber: "  " })).toBe("Generate a PO number first.");
+  });
+
+  it("requires every line item to be complete", () => {
+    expect(internalPoSaveError({ ...ok, items: [] })).toBe("Add at least one line item.");
+    const incomplete = "Line item 2 needs a description, quantity and unit price.";
+    for (const bad of [
+      { ...line, description: " " },
+      { ...line, qty: "" },
+      { ...line, qty: "0" },
+      { ...line, unitPrice: 0 },
+    ]) {
+      expect(internalPoSaveError({ ...ok, items: [line, bad] })).toBe(incomplete);
+    }
+  });
+
+  it("requires payment terms", () => {
+    expect(internalPoSaveError({ ...ok, paymentTerms: [] })).toBe("Select or enter the payment terms.");
+    expect(internalPoSaveError({ ...ok, paymentTerms: ["", " "] })).toBe("Select or enter the payment terms.");
   });
 });
 

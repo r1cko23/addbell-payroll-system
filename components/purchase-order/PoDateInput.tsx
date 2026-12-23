@@ -12,9 +12,10 @@ type PoDateInputProps = {
   value: string;
   onChange: (next: string) => void;
   className?: string;
+  disabled?: boolean;
 };
 
-export function PoDateInput({ id, value, onChange, className }: PoDateInputProps) {
+export function PoDateInput({ id, value, onChange, className, disabled }: PoDateInputProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [picking, setPicking] = useState(false);
   const ymd = poDateTextToYmd(value);
@@ -38,6 +39,7 @@ export function PoDateInput({ id, value, onChange, className }: PoDateInputProps
       value={picking ? ymd : value}
       placeholder="e.g. Sep. 13, 2026"
       className={className}
+      disabled={disabled}
       onClick={() => setPicking(true)}
       onChange={(event) => {
         const next = event.target.value;

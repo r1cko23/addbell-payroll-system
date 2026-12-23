@@ -57,7 +57,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageSubtitle } from "@/components/ui/typography";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Label, RequiredMark } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -76,6 +76,8 @@ import { normalizePOData, normalizeText } from "@/utils/po-format";
 import { PO_VAT_MODES, poVatTotals, type PoVatMode } from "@/lib/po-vat";
 import { primaryVendorEmail, primaryVendorPhone } from "@/lib/vendor-contacts";
 
+/** Select items can't have an empty value. */
+const NO_STAFF = "__none__";
 const emptyVendor: PurchaseOrderVendor = { name: "", contactPerson: "", tin: "", address: "", phone: "", email: "" };
 const emptyItem = (n: number): PurchaseOrderLineItem => ({ itemNo: n, description: "", qty: "", unitPrice: 0, totalAmount: 0 });
 
@@ -174,6 +176,7 @@ function PurchaseOrderPageContent() {
   const { data: clients = [] } = useActiveClients({ enabled: poReferenceEnabled });
   const [selectedVendorId, setSelectedVendorId] = useState<string>("");
   const [selectedJob, setSelectedJob] = useState<PoMasterlistJob | null>(null);
+  const [notLinkedYet, setNotLinkedYet] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState("");
   const [selectedClientPoCode, setSelectedClientPoCode] = useState("");
   const [poNumber, setPoNumber] = useState("");
@@ -260,6 +263,8 @@ function PurchaseOrderPageContent() {
   }, [clients]);
 
   const handleSelectJob = useCallback((job: PoMasterlistJob | null) => {
+    setNotLinkedYet(!job);
+    if (!editing) setPoNumber(""); // the number carries the client's code, which may differ now
     if (!job) {
       setSelectedJob(null);
       setSelectedClientId("");
@@ -268,6 +273,7 @@ function PurchaseOrderPageContent() {
     }
     const fill = fillInternalPurchaseOrderFromMasterlistJob(job);
     setSelectedJob(job);
+    if (!editing) setDate(formatPoDateText(new Date())); // locked from here, so don't keep a typed date
     setSelectedClientId(
       job.client_id && clients.some((row) => row.id === job.client_id)
         ? job.client_id
@@ -297,7 +303,7 @@ function PurchaseOrderPageContent() {
           setSelectedClientPoCode(data?.client_code?.trim() ?? "");
         });
     }
-  }, [clients, supabase]);
+  }, [clients, editing, supabase]);
 
   const handleGeneratePONumber = useCallback(async () => {
     const clientPoCode = selectedClientPoCode.trim();
@@ -345,13 +351,12 @@ function PurchaseOrderPageContent() {
       poNumber,
       projectTitle,
       selectedJob,
+      notLinkedYet,
+      items,
+      paymentTerms,
     });
     if (saveError) {
       toast.error(saveError);
-      return;
-    }
-    if (!requisitioner) {
-      toast.error("Select the requisitioner.");
       return;
     }
     const document = normalizePOData(poData);
@@ -421,7 +426,7 @@ function PurchaseOrderPageContent() {
     } finally {
       setIsSavingPO(false);
     }
-  }, [editing, poData, poNumber, selectedJob, selectedVendorId, vendor.name, projectTitle, supabase, router]);
+  }, [editing, poData, poNumber, items, paymentTerms, notLinkedYet, selectedJob, selectedVendorId, vendor.name, projectTitle, supabase, router]);
 
   // Office staff names for the Requisitioner list. The database function returns names only.
   const [staffNames, setStaffNames] = useState<string[]>([]);
@@ -448,6 +453,7 @@ function PurchaseOrderPageContent() {
     setEditing(null);
     setSelectedVendorId("");
     setSelectedJob(null);
+    setNotLinkedYet(false);
     setSelectedClientId("");
     setSelectedClientPoCode("");
     setPoNumber("");
@@ -516,6 +522,7 @@ function PurchaseOrderPageContent() {
             } as PoMasterlistJob)
           : null
       );
+      setNotLinkedYet(!row.po_masterlist_job_id);
       setPoNumber(saved.poNumber);
       setDate(saved.date);
       setVendor(saved.vendor);
@@ -723,14 +730,15 @@ function PurchaseOrderPageContent() {
           <CardHeader><CardTitle keepCase>Project Details</CardTitle></CardHeader>
           <CardContent className="grid gap-5 sm:grid-cols-2">
             <div className="space-y-2 sm:col-span-2">
-              <Label keepCase>Link Project</Label>
+              <Label keepCase required>Link Project</Label>
               <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
                 <PoMasterlistJobPicker
                   selectedJob={selectedJob}
                   onSelect={handleSelectJob}
+                  notLinkedYet={notLinkedYet}
                   enabled={poReferenceEnabled}
                 />
-                <Select value={selectedClientId} onValueChange={handleSelectClient}>
+                <Select value={selectedClientId} onValueChange={handleSelectClient} disabled={!!editing || (!notLinkedYet && (!selectedJob || !!selectedJob.client_id))}>
                   <SelectTrigger className="w-full sm:w-[240px]"><SelectValue placeholder="Select client..." /></SelectTrigger>
                   <SelectContent>
                     {clients.map((client) => (
@@ -770,14 +778,14 @@ function PurchaseOrderPageContent() {
               </div>
               <p className="text-sm text-muted-foreground">
                 {selectedJob
-                  ? "This internal PO will be linked to the selected project."
-                  : `If there is no client P.O. yet, saving tags this PO "${FOR_COMPLETION_OF_DETAILS}" so it can be linked when the project exists.`}
+                  ? "Project details come from the linked project and can't be typed over."
+                  : `Link a project to fill in its details, or choose Don't link yet to type them. If there is no client P.O. yet, saving tags this PO "${FOR_COMPLETION_OF_DETAILS}" so it can be linked when the project exists.`}
               </p>
             </div>
             <div className="space-y-2 sm:col-span-2 flex flex-col sm:flex-row gap-3 sm:items-end">
               <div className="flex-1 space-y-2">
-                <Label keepCase htmlFor="poNumber">PO Number</Label>
-                <Input id="poNumber" value={poNumber} onChange={(e) => setPoNumber(e.target.value)} placeholder="e.g. ADDPO-2609-0101" className="h-10 font-mono" disabled={!!editing} />
+                <Label keepCase required htmlFor="poNumber">PO Number</Label>
+                <Input id="poNumber" value={poNumber} onChange={(e) => setPoNumber(e.target.value)} placeholder="e.g. ADDPO-2609-0101" className="h-10 font-mono" disabled={!!editing || !notLinkedYet} />
               </div>
               <Button type="button" variant="outline" onClick={handleGeneratePONumber} disabled={isGeneratingPoNumber || !!editing} className="shrink-0">
                 <Hash className="mr-2 h-4 w-4" />{isGeneratingPoNumber ? "Generating..." : "Generate"}
@@ -788,9 +796,9 @@ function PurchaseOrderPageContent() {
                 ? "The PO number stays the same across versions."
                 : "Generate uses ADDPO-YYMM, the client PO code, then a sequence that continues for that month (01, 02, …)."}
             </p>
-            <div className="space-y-2"><Label keepCase htmlFor="date">Date</Label><PoDateInput id="date" value={date} onChange={setDate} className="h-10" /></div>
-            <div className="space-y-2"><Label keepCase htmlFor="projectTitle">Project Title</Label><Input id="projectTitle" value={projectTitle} onChange={(e) => setProjectTitle(e.target.value)} className="h-10" /></div>
-            <div className="space-y-2 sm:col-span-2"><Label keepCase htmlFor="deliverTo">Deliver To</Label><Input id="deliverTo" value={deliverTo} onChange={(e) => setDeliverTo(e.target.value)} className="h-10" /></div>
+            <div className="space-y-2"><Label keepCase htmlFor="date">Date</Label><PoDateInput id="date" value={date} onChange={setDate} className="h-10" disabled={!notLinkedYet} /></div>
+            <div className="space-y-2"><Label keepCase required htmlFor="projectTitle">Project Title</Label><Input id="projectTitle" value={projectTitle} onChange={(e) => setProjectTitle(e.target.value)} className="h-10" disabled={!notLinkedYet} /></div>
+            <div className="space-y-2 sm:col-span-2"><Label keepCase htmlFor="deliverTo">Deliver To</Label><Input id="deliverTo" value={deliverTo} onChange={(e) => setDeliverTo(e.target.value)} className="h-10" disabled={!notLinkedYet && (!selectedJob || !!selectedJob.location?.trim())} /></div>
           </CardContent>
         </Card>
 
@@ -838,7 +846,7 @@ function PurchaseOrderPageContent() {
 
         <Card>
           <CardHeader className="flex flex-row items-start justify-between gap-4">
-            <div><CardTitle keepCase>Line Items</CardTitle></div>
+            <div><CardTitle keepCase>Line Items<RequiredMark className="ml-0.5" /></CardTitle></div>
             <Button variant="outline" size="sm" onClick={addItem}><Plus className="mr-2 h-4 w-4" />Add item</Button>
           </CardHeader>
           <CardContent className="space-y-5">
@@ -848,9 +856,9 @@ function PurchaseOrderPageContent() {
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-sm font-semibold text-primary">{index + 1}</span>
                   <Button variant="ghost" size="icon" onClick={() => removeItem(index)} disabled={items.length <= 1} className="h-8 w-8 text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></Button>
                 </div>
-                <div className="space-y-2 sm:col-span-5"><Label keepCase>Description</Label><Textarea value={item.description} onChange={(e) => updateItem(index, { description: e.target.value })} rows={4} /></div>
-                <div className="space-y-2 sm:col-span-2"><Label keepCase>Qty</Label><Input value={item.qty} onChange={(e) => updateItem(index, { qty: e.target.value })} className="h-10" /></div>
-                <div className="space-y-2 sm:col-span-2"><Label keepCase>Unit Price</Label><Input type="number" min={0} step={0.01} value={item.unitPrice || ""} onChange={(e) => updateItem(index, { unitPrice: parseFloat(e.target.value) || 0 })} className="h-10" /></div>
+                <div className="space-y-2 sm:col-span-5"><Label keepCase required>Description</Label><Textarea value={item.description} onChange={(e) => updateItem(index, { description: e.target.value })} rows={4} /></div>
+                <div className="space-y-2 sm:col-span-2"><Label keepCase required>Qty</Label><Input value={item.qty} onChange={(e) => updateItem(index, { qty: e.target.value })} className="h-10" /></div>
+                <div className="space-y-2 sm:col-span-2"><Label keepCase required>Unit Price</Label><Input type="number" min={0} step={0.01} value={item.unitPrice || ""} onChange={(e) => updateItem(index, { unitPrice: parseFloat(e.target.value) || 0 })} className="h-10" /></div>
                 <div className="space-y-2 sm:col-span-2 flex flex-col justify-end"><Label keepCase>Total</Label><p className="text-base font-semibold">₱{((parseFloat(String(item.qty)) || 0) * (item.unitPrice || 0)).toLocaleString("en-PH", { minimumFractionDigits: 2 })}</p></div>
               </div>
             ))}
@@ -893,11 +901,12 @@ function PurchaseOrderPageContent() {
           <CardContent className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             <div className="space-y-2">
               <Label keepCase htmlFor="requisitioner">Requisitioner</Label>
-              <Select value={requisitioner} onValueChange={setRequisitioner}>
+              <Select value={requisitioner} onValueChange={(v) => setRequisitioner(v === NO_STAFF ? "" : v)}>
                 <SelectTrigger id="requisitioner" className="h-10 w-full">
                   <SelectValue placeholder="Select staff..." />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value={NO_STAFF}>No staff selected</SelectItem>
                   {requisitionerOptions.map((name) => (
                     <SelectItem key={name} value={name}>
                       {name}
@@ -911,13 +920,13 @@ function PurchaseOrderPageContent() {
                 </p>
               )}
             </div>
-            <div className="space-y-2"><Label keepCase htmlFor="preparedBy">Purchasing Officer</Label><Input id="preparedBy" value={preparedBy} onChange={(e) => setPreparedBy(e.target.value)} onBlur={() => setPreparedBy(normalizeText)} autoComplete="off" className="h-10" /></div>
-            <div className="space-y-2"><Label keepCase htmlFor="approvedBy">Authorized Signatory</Label><Input id="approvedBy" value={approvedBy} onChange={(e) => setApprovedBy(e.target.value)} onBlur={() => setApprovedBy(normalizeText)} autoComplete="off" className="h-10" /><Input value={approvedByTitle} onChange={(e) => setApprovedByTitle(e.target.value)} placeholder="Title" className="h-9 text-sm" /></div>
+            <div className="space-y-2"><Label keepCase htmlFor="preparedBy">Purchasing Officer</Label><Input id="preparedBy" value={preparedBy} disabled className="h-10" /></div>
+            <div className="space-y-2"><Label keepCase htmlFor="approvedBy">Authorized Signatory</Label><Input id="approvedBy" value={approvedBy} disabled className="h-10" /><Input value={approvedByTitle} aria-label="Signatory title" disabled className="h-9 text-sm" /></div>
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader><CardTitle keepCase>Payment Terms</CardTitle></CardHeader>
+          <CardHeader><CardTitle keepCase>Payment Terms<RequiredMark className="ml-0.5" /></CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <div className="flex flex-col items-start gap-1.5">
               <Select

@@ -106,15 +106,32 @@ export type InternalPoSaveInput = {
   poNumber: string;
   projectTitle: string;
   selectedJob: { id: string } | null;
+  /** "Don't link yet" was chosen, as opposed to nothing chosen. */
+  notLinkedYet: boolean;
+  items: { description: string; qty: string; unitPrice: number }[];
+  paymentTerms: string[];
 };
 
 export function internalPoSaveError(input: InternalPoSaveInput): string | null {
+  if (!input.selectedJob && !input.notLinkedYet) {
+    return "Link a project, or choose Don't link yet.";
+  }
   if (!input.vendorId.trim()) {
     return "Select or add a vendor.";
   }
   if (!input.poNumber.trim()) return "Generate a PO number first.";
   if (!input.selectedJob && !input.projectTitle.trim()) {
     return "Enter a project title.";
+  }
+  if (input.items.length === 0) return "Add at least one line item.";
+  const incomplete = input.items.findIndex(
+    (item) => !item.description.trim() || !(parseFloat(item.qty) > 0) || !(item.unitPrice > 0)
+  );
+  if (incomplete >= 0) {
+    return `Line item ${incomplete + 1} needs a description, quantity and unit price.`;
+  }
+  if (!input.paymentTerms.some((term) => term.trim())) {
+    return "Select or enter the payment terms.";
   }
   return null;
 }

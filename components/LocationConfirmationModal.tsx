@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import {
   Dialog,
   DialogContent,
@@ -61,6 +61,7 @@ export function LocationConfirmationModal({
     error: string | null;
   } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const lastGoodAt = useRef(0);
   const [isConfirming, setIsConfirming] = useState(false);
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
   const [refreshCountdown, setRefreshCountdown] = useState(10);
@@ -103,6 +104,11 @@ export function LocationConfirmationModal({
     const freshLocation = await getFreshLocation();
 
     if (!freshLocation) {
+      // Weak signal on a background refresh: keep the last good reading for a minute.
+      if (Date.now() - lastGoodAt.current < 60_000) {
+        setIsLoading(false);
+        return;
+      }
       setLocation(null);
       setLocationStatus({
         isAllowed: false,
@@ -122,6 +128,7 @@ export function LocationConfirmationModal({
     // Validate location
     const status = await validateLocation(freshLocation.lat, freshLocation.lng);
     setLocationStatus(status);
+    lastGoodAt.current = status.isAllowed ? Date.now() : 0;
     setIsLoading(false);
   }, [getFreshLocation, validateLocation]);
 
@@ -131,6 +138,7 @@ export function LocationConfirmationModal({
       fetchAndValidateLocation();
     } else {
       // Reset state when modal closes
+      lastGoodAt.current = 0;
       setLocation(null);
       setLocationStatus(null);
       setLastRefresh(null);
@@ -237,7 +245,7 @@ export function LocationConfirmationModal({
           {/* Location Status */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              {isLoading ? (
+              {isLoading && !locationStatus?.isAllowed ? (
                 <>
                   <SpinnerGap className="h-4 w-4 animate-spin text-info" />
                   <span className="text-sm text-muted-foreground">
@@ -403,7 +411,6 @@ export function LocationConfirmationModal({
             disabled={
               !location ||
               !locationStatus?.isAllowed ||
-              isLoading ||
               isConfirming
             }
             className={cn(

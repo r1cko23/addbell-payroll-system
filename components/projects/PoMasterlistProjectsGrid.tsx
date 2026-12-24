@@ -63,13 +63,11 @@ import {
 import {
   createPoMasterlistJob,
   patchPoMasterlistJob,
-  pullPoMasterlistSheet,
-  PO_MASTERLIST_LAST_PULL_STORAGE_KEY,
   PO_MASTERLIST_MIN_YEAR,
   PO_MASTERLIST_PAGE_SIZE,
   PO_MASTERLIST_PAGE_SIZES,
-  shouldAutoPullPoMasterlistSheet,
   usePoMasterlistJobs,
+  usePoMasterlistSheetSync,
 } from "@/lib/hooks/usePoMasterlistJobs";
 import type { PoMasterlistJob } from "@/types/po-masterlist";
 import { formatPoMasterlistSheetAmount, formatPoMasterlistSheetDate } from "@/lib/po-masterlist-sheet-row";
@@ -513,7 +511,6 @@ export function PoMasterlistProjectsGrid() {
   const [selectedProjectStatuses, setSelectedProjectStatuses] = useState(
     [] as string[]
   );
-  const [syncing, setSyncing] = useState(false);
   const [selectedPaymentStatuses, setSelectedPaymentStatuses] = useState(
     [] as string[]
   );
@@ -569,37 +566,14 @@ export function PoMasterlistProjectsGrid() {
   } = usePoMasterlistJobs(filters);
 
   const rows = localJobs ?? jobs;
-  const autoPullStarted = useRef(false);
-
-  useEffect(() => {
-    if (!canSyncSheet || autoPullStarted.current) return;
-    const stored = Number(
-      sessionStorage.getItem(PO_MASTERLIST_LAST_PULL_STORAGE_KEY)
-    );
-    const lastPullAtMs = Number.isFinite(stored) && stored > 0 ? stored : null;
-    if (
-      !shouldAutoPullPoMasterlistSheet({
-        canSyncSheet,
-        lastPullAtMs,
-        nowMs: Date.now(),
-      })
-    ) {
-      return;
-    }
-    autoPullStarted.current = true;
-    sessionStorage.setItem(
-      PO_MASTERLIST_LAST_PULL_STORAGE_KEY,
-      String(Date.now())
-    );
-    void pullPoMasterlistSheet()
-      .then(async () => {
-        setLocalJobs(null);
-        await invalidate();
-      })
-      .catch(() => {
-        autoPullStarted.current = false;
-      });
-  }, [canSyncSheet, invalidate]);
+  const { syncing, checkedAt, error: syncError, syncNow } = usePoMasterlistSheetSync({
+    canSyncSheet,
+    paused: editingCell != null || savingCell != null,
+    onChanged: async () => {
+      await invalidate();
+      setLocalJobs(null);
+    },
+  });
   const yearOptions = useMemo(() => {
     const maxYear = new Date().getFullYear() + 1;
     const fromApi = filterOptions.years.filter(
@@ -716,22 +690,15 @@ export function PoMasterlistProjectsGrid() {
   }
 
   async function handleSyncFromSheet() {
-    setSyncing(true);
     try {
-      const result = await pullPoMasterlistSheet();
-      sessionStorage.setItem(
-        PO_MASTERLIST_LAST_PULL_STORAGE_KEY,
-        String(Date.now())
-      );
+      const { inserted, updated } = await syncNow();
       toast.success(
-        `Synced ${result.rowsRead} sheet rows (${result.inserted} new, ${result.updated} updated from the sheet).`
+        inserted + updated > 0
+          ? `Synced with Google Sheets: ${inserted} new, ${updated} updated.`
+          : "Already up to date with Google Sheets."
       );
-      setLocalJobs(null);
-      await invalidate();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Sync failed");
-    } finally {
-      setSyncing(false);
     }
   }
 
@@ -873,9 +840,18 @@ export function PoMasterlistProjectsGrid() {
         ) : null}
         </div>
       </div>
-      {lastSyncedAt ? (
+      {syncError ? (
+        <p className="text-xs text-destructive" role="alert">
+          The list below may be out of date. Couldn&apos;t sync with Google Sheets: {syncError}
+        </p>
+      ) : checkedAt ? (
         <p className="text-xs text-muted-foreground">
-          Last sheet sync {new Date(lastSyncedAt).toLocaleString()}.
+          Up to date with Google Sheets as of {checkedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.
+          Checks every minute while this page is open.
+        </p>
+      ) : lastSyncedAt ? (
+        <p className="text-xs text-muted-foreground">
+          Last change from Google Sheets: {new Date(lastSyncedAt).toLocaleString()}.
         </p>
       ) : null}
 

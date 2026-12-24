@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queries/query-keys";
 import type { PoMasterlistJob } from "@/types/po-masterlist";
@@ -176,7 +176,7 @@ export async function createPoMasterlistJob(
   return json.job;
 }
 
-export async function pullPoMasterlistSheet(): Promise<{
+export type PoMasterlistSheetPullResult = {
   inserted: number;
   updated: number;
   skippedHeader: number;
@@ -184,7 +184,19 @@ export async function pullPoMasterlistSheet(): Promise<{
   skippedInSync: number;
   errors: number;
   rowsRead: number;
-}> {
+};
+
+let pullInFlight: Promise<PoMasterlistSheetPullResult> | null = null;
+
+/** Sync from Google Sheets. Asking again while a sync runs joins it: two at once slow each other down. */
+export function pullPoMasterlistSheet(): Promise<PoMasterlistSheetPullResult> {
+  pullInFlight ??= requestPoMasterlistSheetPull().finally(() => {
+    pullInFlight = null;
+  });
+  return pullInFlight;
+}
+
+async function requestPoMasterlistSheetPull(): Promise<PoMasterlistSheetPullResult> {
   const res = await fetch("/api/po-masterlist/sheet-pull", {
     method: "POST",
     credentials: "include",
@@ -225,4 +237,58 @@ export function shouldAutoPullPoMasterlistSheet(args: {
   if (!args.canSyncSheet) return false;
   if (args.lastPullAtMs == null) return true;
   return args.nowMs - args.lastPullAtMs >= PO_MASTERLIST_AUTO_PULL_INTERVAL_MS;
+}
+
+/**
+ * Keeps the page in step with the Google Sheet: checks on opening, when the tab is
+ * looked at again, and every minute while it stays open. `onChanged` runs only when rows changed.
+ */
+export function usePoMasterlistSheetSync(args: {
+  canSyncSheet: boolean;
+  paused: boolean;
+  onChanged: () => Promise<unknown>;
+}) {
+  const [syncing, setSyncing] = useState(false);
+  const [checkedAt, setCheckedAt] = useState<Date | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const latest = useRef(args);
+  latest.current = args;
+
+  const syncNow = useCallback(async () => {
+    sessionStorage.setItem(PO_MASTERLIST_LAST_PULL_STORAGE_KEY, String(Date.now()));
+    setSyncing(true);
+    try {
+      const result = await pullPoMasterlistSheet();
+      if (result.inserted + result.updated > 0) await latest.current.onChanged();
+      setCheckedAt(new Date());
+      setError(null);
+      return result;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sync failed");
+      throw err;
+    } finally {
+      setSyncing(false);
+    }
+  }, []);
+
+  const { canSyncSheet } = args;
+  useEffect(() => {
+    if (!canSyncSheet) return;
+    const check = () => {
+      if (document.hidden || latest.current.paused) return;
+      const stored = Number(sessionStorage.getItem(PO_MASTERLIST_LAST_PULL_STORAGE_KEY));
+      const lastPullAtMs = stored > 0 ? stored : null;
+      if (!shouldAutoPullPoMasterlistSheet({ canSyncSheet, lastPullAtMs, nowMs: Date.now() })) return;
+      syncNow().catch(() => {}); // shown on the page through `error`
+    };
+    check();
+    const timer = setInterval(check, 5_000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [canSyncSheet, syncNow]);
+
+  return { syncing, checkedAt, error, syncNow };
 }

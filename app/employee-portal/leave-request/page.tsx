@@ -1,5 +1,6 @@
 "use client";
 
+import { countLeaveDays } from "@/lib/leave-days";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
@@ -202,35 +203,25 @@ export default function LeaveRequestPage() {
 
   const requests = leaveData?.requests ?? [];
   const holidayYear = new Date().getFullYear();
-  const holidaysCacheKey = `leave-holidays:${holidayYear}`;
+  // Through next year: leave filed in December can cover January 1.
+  const holidaysCacheKey = `leave-holidays:${holidayYear}-${holidayYear + 1}`;
 
   const loadHolidayDates = useCallback(async (): Promise<string[]> => {
-    const start = `${holidayYear}-01-01`;
-    const end = `${holidayYear}-12-31`;
-
     // Portal users have no Supabase JWT; holidays come from the portal API.
     const res = await fetch(
-      `/api/employee-portal/holidays?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`,
+      `/api/employee-portal/holidays?start=${holidayYear}-01-01&end=${holidayYear + 1}-12-31`,
       { cache: "no-store" }
-    ).catch(() => null);
-    const json = res ? ((await res.json().catch(() => ({}))) as { holidays?: Array<{ holiday_date: string }> }) : {};
-    const error = !res?.ok;
-    const data = json.holidays ?? [];
-
-    if (error) {
-      console.warn("Error loading holidays for leave request");
-      return [];
-    }
-
-    return (data || []).map((h: { holiday_date: string }) =>
-      String(h.holiday_date)
     );
-  }, [holidayYear, supabase]);
+    if (!res.ok) throw new Error("Couldn't load holidays");
+    const json = (await res.json()) as { holidays?: Array<{ holiday_date: string }> };
+    return (json.holidays ?? []).map((h) => String(h.holiday_date));
+  }, [holidayYear]);
 
-  const { data: holidayDatesList } = useSessionLoader<string[]>(
-    holidaysCacheKey,
-    loadHolidayDates
-  );
+  const {
+    data: holidayDatesList,
+    error: holidaysError,
+    refresh: refreshHolidays,
+  } = useSessionLoader<string[]>(holidaysCacheKey, loadHolidayDates);
 
   const holidayDates = useMemo(
     () => new Set<string>(holidayDatesList ?? []),
@@ -378,26 +369,7 @@ export default function LeaveRequestPage() {
   }, [selectedDates]);
 
   useEffect(() => {
-    // Calculate days from selected dates array
-    // Half-day dates count as 0.5, full-day dates count as 1.0
-    // Weekends are allowed and counted based on company policy.
-    if (selectedDates.length > 0) {
-      let days = 0;
-      selectedDates.forEach((dateStr) => {
-        const isHoliday = holidayDates.has(dateStr);
-        if (!isHoliday) {
-          // Check if this date is marked as half-day
-          if (halfDayDates.has(dateStr)) {
-            days += 0.5;
-          } else {
-            days += 1;
-          }
-        }
-      });
-      setCalculatedDays(days);
-    } else {
-      setCalculatedDays(0);
-    }
+    setCalculatedDays(countLeaveDays(selectedDates, halfDayDates, holidayDates));
     setCalculatedHours(0);
   }, [selectedDates, halfDayDates, holidayDates]);
 
@@ -410,6 +382,12 @@ export default function LeaveRequestPage() {
       !reason.trim()
     ) {
       toast.error("Please fill in all required fields");
+      return;
+    }
+
+    if (!holidayDatesList) {
+      toast.error("Holidays haven't loaded, so your leave days can't be counted yet. Please try again.");
+      void refreshHolidays({ force: true });
       return;
     }
 
@@ -523,50 +501,56 @@ export default function LeaveRequestPage() {
 
     setSubmitting(true);
 
-    let documentPayload:
-      | {
-          file_name: string;
-          file_type: string;
-          file_size: number;
-          file_base64: string;
-        }
-      | null = null;
-    if (supportingDoc) {
-      const base64 = await fileToBase64(supportingDoc);
-      documentPayload = {
-        file_name: supportingDoc.name,
-        file_type: resolveMimeType(supportingDoc),
-        file_size: supportingDoc.size,
-        file_base64: base64,
-      };
-    }
+    let createPayload: { id?: string; warning?: string; error?: string };
+    try {
+      let documentPayload:
+        | {
+            file_name: string;
+            file_type: string;
+            file_size: number;
+            file_base64: string;
+          }
+        | null = null;
+      if (supportingDoc) {
+        const base64 = await fileToBase64(supportingDoc);
+        documentPayload = {
+          file_name: supportingDoc.name,
+          file_type: resolveMimeType(supportingDoc),
+          file_size: supportingDoc.size,
+          file_base64: base64,
+        };
+      }
 
-    const createResponse = await fetch("/api/employee-portal/leave-requests", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        employee_id: employee.id,
-        leave_type: leaveType,
-        leave_subtype: leaveSubtype,
-        start_date: startDate,
-        end_date: endDate,
-        total_days: calculatedDays,
-        selected_dates: selectedDates.length > 0 ? selectedDates : null,
-        half_day_dates: halfDayDates.size > 0 ? Array.from(halfDayDates) : [],
-        reason: reason.trim() || null,
-        document: documentPayload,
-      }),
-    });
-    const createPayload = await createResponse.json();
+      const createResponse = await fetch("/api/employee-portal/leave-requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          employee_id: employee.id,
+          leave_type: leaveType,
+          leave_subtype: leaveSubtype,
+          start_date: startDate,
+          end_date: endDate,
+          total_days: calculatedDays,
+          selected_dates: selectedDates.length > 0 ? selectedDates : null,
+          half_day_dates: halfDayDates.size > 0 ? Array.from(halfDayDates) : [],
+          reason: reason.trim() || null,
+          document: documentPayload,
+        }),
+      });
+      createPayload = await createResponse.json().catch(() => ({}));
 
-    if (!createResponse.ok || !createPayload?.id) {
-      setSubmitting(false);
-      console.error("Error submitting leave request:", createPayload);
-      toast.error("Failed to submit leave request");
+      if (!createResponse.ok || !createPayload?.id) {
+        console.error("Error submitting leave request:", createPayload);
+        toast.error(createPayload?.error || "Your leave request was not sent. Please try again.");
+        return;
+      }
+    } catch (error) {
+      console.error("Error submitting leave request:", error);
+      toast.error("No connection, so we can't tell if your request was sent. Check your list of requests before trying again.");
       return;
+    } finally {
+      setSubmitting(false);
     }
-
-    setSubmitting(false);
 
     if (createPayload?.warning) {
       toast.warning(createPayload.warning, {
@@ -861,6 +845,18 @@ export default function LeaveRequestPage() {
                   <p className="text-xs text-muted-foreground">
                     Tap dates in the calendar. Holidays are excluded from the count.
                   </p>
+                  {holidaysError && !holidayDatesList && (
+                    <p role="alert" className="text-sm text-destructive">
+                      Couldn&apos;t load the holidays, so leave days can&apos;t be counted yet.{" "}
+                      <button
+                        type="button"
+                        className="font-medium underline underline-offset-2"
+                        onClick={() => void refreshHolidays({ force: true })}
+                      >
+                        Try again
+                      </button>
+                    </p>
+                  )}
 
                   {/* Half-day option for SIL and LWOP */}
                   {(leaveType === "SIL" || leaveType === "LWOP") && selectedDates.length > 0 && (

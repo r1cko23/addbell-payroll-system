@@ -1,5 +1,6 @@
 "use client";
 
+import { clockBlockedReason } from "@/lib/bundy-clock-actions";
 import { useCallback, useEffect, useMemo, useRef, useState, memo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useEmployeeSession } from "@/contexts/EmployeeSessionContext";
@@ -334,6 +335,19 @@ function mergeCalendarWithAttendanceTable(
   return Array.from(dayMap.values()).flat();
 }
 
+function PunchesNotLoaded({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-3">
+      <BodySmall className="text-destructive">
+        Couldn&apos;t load your punches. Anything you already recorded is safe.
+      </BodySmall>
+      <Button type="button" variant="outline" onClick={onRetry}>
+        Try again
+      </Button>
+    </div>
+  );
+}
+
 export default function BundyClockPage() {
   const { employee } = useEmployeeSession();
   const supabase = createClient();
@@ -386,6 +400,7 @@ export default function BundyClockPage() {
   const {
     data: clockStatusData,
     loading: clockStatusLoading,
+    error: clockStatusError,
     refresh: refreshClockStatus,
   } = useSessionQuery<{ punches?: TimeEntryPunch[] }>(
     clockStatusKey,
@@ -402,6 +417,7 @@ export default function BundyClockPage() {
   const {
     data: periodEntriesData,
     loading: periodEntriesLoading,
+    error: periodEntriesError,
     refresh: refreshPeriodEntries,
   } = useSessionQuery<{ punches?: TimeEntryPunch[] }>(
     periodEntriesKey,
@@ -461,6 +477,7 @@ export default function BundyClockPage() {
     : null;
   const {
     data: attendanceClockData,
+    error: attendanceClockError,
     refresh: refreshAttendanceClock,
   } = useSessionQuery<{ punches?: TimeEntryPunch[] }>(
     attendanceClockKey,
@@ -603,13 +620,15 @@ export default function BundyClockPage() {
     setEntries(sessions as TimeEntry[]);
   }, [periodEntriesData]);
 
-  const checkClockStatus = useCallback(async (): Promise<TimeEntrySession | null> => {
+  /** The open shift, null when there is none, undefined when it couldn't be checked. */
+  const checkClockStatus = useCallback(async (): Promise<TimeEntrySession | null | undefined> => {
     await refreshClockStatus({ force: true });
     if (!clockStatusKey) return null;
     const cached = sessionCacheGet<{ punches?: TimeEntryPunch[] }>(
       clockStatusKey
     );
-    const punches = cached?.data.punches ?? [];
+    if (!cached) return undefined;
+    const punches = cached.data.punches ?? [];
     const open = getOpenEntryFromPunches(punches, (iso) =>
       getDateInManilaTimezone(iso)
     );
@@ -1718,20 +1737,17 @@ export default function BundyClockPage() {
 
   // Show modal when time in/out is clicked
   async function handleClock(event: "in" | "out") {
-    // Prevent clock in/out on rest days
-    if (isRestDayToday) {
-      toast.error("Cannot clock in/out on rest day");
-      return;
-    }
     const openSession = await checkClockStatus();
-    if (event === "in" && openSession) {
-      toast.error(
-        "You are still clocked in. Time out first before starting another session."
-      );
+    if (openSession === undefined) {
+      toast.error("Couldn't check your time in. Check your connection and try again.");
       return;
     }
-    if (event === "out" && !openSession) {
-      toast.error("No active time in found. Clock in before clocking out.");
+    const blocked = clockBlockedReason(event, {
+      isRestDay: isRestDayToday,
+      hasOpenShift: Boolean(openSession),
+    });
+    if (blocked) {
+      toast.error(blocked);
       return;
     }
     setPendingClockAction(event);
@@ -1756,6 +1772,10 @@ export default function BundyClockPage() {
 
     try {
       const openSession = await checkClockStatus();
+      if (openSession === undefined) {
+        toast.error("Couldn't check your time in. Check your connection and try again.");
+        return false;
+      }
       if (action === "in" && openSession) {
         toast.error(
           "You are still clocked in. Time out first before starting another session."
@@ -2153,7 +2173,7 @@ export default function BundyClockPage() {
             </div>
           </div>
 
-          {currentEntry && !isRestDayToday ? (
+          {currentEntry ? (
             <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900">
               <BodySmall className="font-semibold mb-1 flex items-center gap-2">
                 <Icon name="Clock" size={IconSizes.sm} />
@@ -2171,13 +2191,13 @@ export default function BundyClockPage() {
             </div>
           ) : null}
 
-          {isRestDayToday ? (
+          {isRestDayToday && !currentEntry ? (
             <div className="rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm text-foreground">
               <BodySmall className="font-semibold mb-1 flex items-center gap-2">
                 <Icon name="WarningCircle" size={IconSizes.sm} />
                 Rest day today
               </BodySmall>
-              <BodySmall>Rest day — clock in/out is disabled.</BodySmall>
+              <BodySmall>You can&apos;t time in on your rest day.</BodySmall>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2214,7 +2234,7 @@ export default function BundyClockPage() {
             </div>
           )}
 
-          {!isRestDayToday && (
+          {(!isRestDayToday || currentEntry) && (
             <Caption className="text-center text-muted-foreground block mt-2">
               Business day starts 7:00 AM. Forgot to time out? Auto-closes 23
               hours after time in.
@@ -2274,7 +2294,15 @@ export default function BundyClockPage() {
 
       {/* Today's detailed time in / out list */}
       <CardSection title="Today’s time in / out">
-        {todaySessions.length === 0 ? (
+        {todaySessions.length === 0 && (clockStatusError || periodEntriesError) ? (
+          <PunchesNotLoaded
+            onRetry={() => {
+              void refreshClockStatus({ force: true });
+              void refreshPeriodEntries({ force: true });
+              void refreshAttendanceClock({ force: true });
+            }}
+          />
+        ) : todaySessions.length === 0 ? (
           <BodySmall className="text-muted-foreground">
             No time in or time out recorded yet for today.
           </BodySmall>
@@ -2352,7 +2380,15 @@ export default function BundyClockPage() {
 
       {/* Mobile weekly attendance — simplified day cards */}
       <CardSection title="Weekly attendance" className="md:hidden">
-        {attendanceDays.length === 0 ? (
+        {attendanceDays.length === 0 && attendanceClockError ? (
+          <PunchesNotLoaded
+            onRetry={() => {
+              void refreshClockStatus({ force: true });
+              void refreshPeriodEntries({ force: true });
+              void refreshAttendanceClock({ force: true });
+            }}
+          />
+        ) : attendanceDays.length === 0 ? (
           <BodySmall className="text-muted-foreground">
             Loading attendance data...
           </BodySmall>
@@ -2481,7 +2517,13 @@ export default function BundyClockPage() {
                       colSpan={9}
                       className="py-6 text-center text-xs text-muted-foreground"
                     >
-                      Loading attendance data...
+                      {attendanceClockError ? (
+                        <PunchesNotLoaded
+                          onRetry={() => void refreshAttendanceClock({ force: true })}
+                        />
+                      ) : (
+                        "Loading attendance data..."
+                      )}
                     </td>
                   </tr>
                 ) : (

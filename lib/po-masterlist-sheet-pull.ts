@@ -230,6 +230,15 @@ export async function pullPoMasterlistFromSheet(
           patch.sheet_synced_at = existing.updated_at;
         }
         if (Object.keys(patch).length > 0) inSyncPatches.push({ id: existing.id, patch });
+        if (!existing.project_id) {
+          // An earlier sync saved the job but was cut off before linking its project.
+          try {
+            await syncCatalogFromMasterlistJob(admin, existing);
+          } catch (err) {
+            result.errors += 1;
+            console.error("[po-masterlist-sheet-pull] project not linked", row.poNumber, err instanceof Error ? err.message : err);
+          }
+        }
       }
       continue;
     }

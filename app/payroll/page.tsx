@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useSessionLoader } from "@/lib/hooks/useSessionLoader";
 import { useProfile } from "@/lib/hooks/useProfile";
@@ -36,7 +36,7 @@ import {
   getWeeklyPeriodStart,
 } from "@/utils/weekly";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useUserRole } from "@/lib/hooks/useUserRole";
 import { H1, BodySmall, Caption } from "@/components/ui/typography";
 import { HStack, VStack } from "@/components/ui/stack";
@@ -146,6 +146,7 @@ export default function PayrollPage() {
   const canApprove = canApprovePayroll(role, canAccessSalaryInfo);
   const searchParams = useSearchParams();
   const runIdFromQuery = searchParams.get("run_id");
+  const router = useRouter();
   const userId = profile?.id ?? null;
   const payrollRunsCacheKey = userId ? `payroll-runs:${userId}` : null;
 
@@ -206,6 +207,8 @@ export default function PayrollPage() {
   const [loadingPayslips, setLoadingPayslips] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const openRunId = useRef<string | null>(null);
+  const openedFromQuery = useRef<string | null>(null);
   const [payrollValidation, setPayrollValidation] =
     useState<PayrollEntrySummary | null>(null);
   const [loadingValidation, setLoadingValidation] = useState(false);
@@ -216,6 +219,7 @@ export default function PayrollPage() {
     const rows = payrollValidation?.rows ?? [];
     return deriveAddbellCutoffHub({
       runStatus: selectedRun?.status ?? "draft",
+      checksLoaded: payrollValidation !== null,
       scopedEmployees: rows.length,
       employeesWithClock: rows.filter((row) => row.clockEntryCount > 0).length,
       missingRate: rows.filter((row) => !row.hasRate).length,
@@ -359,12 +363,14 @@ export default function PayrollPage() {
   // If navigated back from payslip editing, auto-open the payroll run.
   useEffect(() => {
     if (!runIdFromQuery) return;
-    if (selectedRun?.id === runIdFromQuery) return;
+    // Once per link, or "Back to cutoffs" would open it again.
+    if (openedFromQuery.current === runIdFromQuery) return;
     const match = payrollRuns.find((r) => r.id === runIdFromQuery);
     if (match) {
+      openedFromQuery.current = runIdFromQuery;
       openRunDetail(match);
     }
-  }, [runIdFromQuery, payrollRuns, selectedRun?.id]);
+  }, [runIdFromQuery, payrollRuns]);
 
   async function loadActiveEmployeesForRun() {
     try {
@@ -578,18 +584,31 @@ export default function PayrollPage() {
         `/api/payroll-runs/validate?payroll_run_id=${run.id}`
       );
       const json = await res.json();
+      if (openRunId.current !== run.id) return;
       if (!res.ok) throw new Error(json?.error || "Failed to load validation");
       setPayrollValidation(json as PayrollEntrySummary);
     } catch (error: any) {
+      if (openRunId.current !== run.id) return;
       setPayrollValidation(null);
       setValidationError(error?.message || "Failed to load validation");
     } finally {
-      setLoadingValidation(false);
+      if (openRunId.current === run.id) setLoadingValidation(false);
     }
   }
 
+  function closeRunDetail() {
+    openRunId.current = null;
+    setSelectedRun(null);
+    // Drop ?run_id=, or the page opens the same cutoff again.
+    if (runIdFromQuery) router.replace("/payroll");
+  }
+
   async function openRunDetail(run: PayrollRun) {
+    openRunId.current = run.id;
     setSelectedRun(run);
+    // Never show the last cutoff's payslips or checks under this one.
+    setPayslips([]);
+    setPayrollValidation(null);
     setDebitMemo(null);
     if (run.status === "finalized" && canAccessSalaryInfo) {
       void supabase
@@ -598,6 +617,7 @@ export default function PayrollPage() {
         .eq("payroll_run_id", run.id)
         .maybeSingle()
         .then(({ data, error }) => {
+          if (openRunId.current !== run.id) return;
           if (error) toast.error(`Couldn't load the debit memo: ${error.message}`);
           else setDebitMemo((data as any) ?? null);
         });
@@ -610,13 +630,14 @@ export default function PayrollPage() {
         .select("*, employees:employee_id ( id, company_id_no, employee_code, first_name, middle_name, last_name, bank_account_name, bank_account_number, salary_basis, base_rate, departments:department_id ( name ), positions:position_id ( name ) )")
         .eq("payroll_run_id", run.id)
         .order("created_at");
+      if (openRunId.current !== run.id) return;
       if (error) throw error;
       const mapped = (data || []).map((p: any) => ({ ...p, employee: p.employees }));
       setPayslips(mapped);
     } catch (error: any) {
       toast.error(error.message || "Failed to load payslips");
     } finally {
-      setLoadingPayslips(false);
+      if (openRunId.current === run.id) setLoadingPayslips(false);
     }
   }
 
@@ -759,6 +780,14 @@ export default function PayrollPage() {
 
   async function cancelRun() {
     if (!selectedRun) return;
+    const ok = await askConfirm({
+      title: "Cancel this cutoff?",
+      description: `${payslips.length} payslip(s) are in it. Nobody gets paid from a cancelled cutoff, and it can't be opened again.`,
+      confirmLabel: "Cancel cutoff",
+      cancelLabel: "Keep it",
+      destructive: true,
+    });
+    if (!ok) return;
     try {
       const { error } = await supabase.from("payroll_runs").update({ status: "cancelled" } as never).eq("id", selectedRun.id);
       if (error) throw error;
@@ -905,7 +934,7 @@ export default function PayrollPage() {
         <div className={cn("mx-auto w-full max-w-6xl", dbPageWrapper)}>
           <HStack justify="between" align="start" className="w-full flex-col gap-4 sm:flex-row">
             <VStack gap="1" align="start">
-              <Button variant="ghost" size="sm" onClick={() => setSelectedRun(null)} className="mb-1">
+              <Button variant="ghost" size="sm" onClick={closeRunDetail} className="mb-1">
                 <Icon name="ArrowLeft" size={IconSizes.sm} className="mr-2" />
                 Back to cutoffs
               </Button>

@@ -33,7 +33,7 @@ import {
   debitMemoWorkbook,
   type DebitMemo,
 } from "@/lib/debit-memos";
-import { askText } from "@/components/ui/confirm-dialog";
+import { askConfirm, askText } from "@/components/ui/confirm-dialog";
 
 const manilaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
 
@@ -108,12 +108,18 @@ export default function DebitMemosPage() {
 
   async function update(memo: DebitMemo, patch: Record<string, unknown>, done: string) {
     setBusy(true);
-    const { error } = await supabase
+    const { data: changed, error } = await supabase
       .from("debit_memos" as any)
       .update(patch as any)
       .eq("id", memo.id)
-      .eq("status", memo.status);
+      .eq("status", memo.status)
+      .select("id");
     setBusy(false);
+    if (!error && !changed?.length) {
+      toast.error("Nothing was changed: someone else already moved this debit memo. Here is its latest status.");
+      await load();
+      return false;
+    }
     if (error) {
       toast.error(error.message);
       return false;
@@ -128,6 +134,15 @@ export default function DebitMemosPage() {
     if (!built.ok) {
       toast.error(built.error);
       return;
+    }
+    if (memo.status === "awaiting_ref") {
+      const ok = await askConfirm({
+        title: "Make this BDO file again?",
+        description: `${memo.file_name ?? "The BDO file"} was already made. If it was uploaded to BDO, uploading another one pays everyone twice.`,
+        confirmLabel: "Make it again",
+        destructive: true,
+      });
+      if (!ok) return;
     }
     const saved = await update(
       memo,
@@ -209,7 +224,10 @@ export default function DebitMemosPage() {
                         {m.other_count > 0 ? `${m.other_count} · ${formatCurrency(Number(m.other_amount))}` : "—"}
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button size="sm" variant="outline" onClick={() => setSelectedId(m.id)}>
+                        <Button size="sm" variant="outline" onClick={() => {
+                            setSelectedId(m.id);
+                            setReference("");
+                          }}>
                           Open
                         </Button>
                       </TableCell>
@@ -258,7 +276,16 @@ export default function DebitMemosPage() {
                 </Button>
               )}
               {canApproveDebitMemo(selected, actor) && (
-                <Button disabled={busy} onClick={() => update(selected, { status: "approved" }, "Debit memo approved.")}>
+                <Button disabled={busy} 
+                  onClick={async () => {
+                    const ok = await askConfirm({
+                      title: "Approve this debit memo?",
+                      description: `${selected.title}: ${selected.record_count} people, ${formatCurrency(Number(selected.total_amount))}. HR can make the BDO file after this.`,
+                      confirmLabel: "Approve",
+                    });
+                    if (ok) void update(selected, { status: "approved" }, "Debit memo approved.");
+                  }}
+                >
                   Approve
                 </Button>
               )}
@@ -310,6 +337,12 @@ export default function DebitMemosPage() {
                   <Button
                     disabled={busy || !reference.trim()}
                     onClick={async () => {
+                      const ok = await askConfirm({
+                        title: "Mark this debit memo as paid?",
+                        description: `${selected.title}: ${formatCurrency(Number(selected.total_amount))} to ${selected.record_count} people, BDO reference ${reference.trim()}. This can't be undone.`,
+                        confirmLabel: "Mark as paid",
+                      });
+                      if (!ok) return;
                       if (await update(selected, { status: "confirmed", bdo_reference: reference.trim() }, "Confirmed: paid.")) {
                         setReference("");
                       }

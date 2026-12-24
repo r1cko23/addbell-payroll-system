@@ -1,6 +1,6 @@
 # TODO
 
-The project's running to-do list. Work it top to bottom, one item at a time. When an item is done, move it to **Done** with the commit. When new work turns up, add it where it belongs by priority. Last updated 2026-11-12.
+The project's running to-do list. Work it top to bottom, one item at a time. When an item is done, move it to **Done** with the commit. When new work turns up, add it where it belongs by priority. Last updated 2026-12-23.
 
 Owner: **Claude** = code or SQL a session can do (production SQL still needs the user to run it in the Supabase SQL Editor, because `apply_migration` is blocked). **You** = needs a real login, a business decision, or HR.
 
@@ -9,6 +9,10 @@ Owner: **Claude** = code or SQL a session can do (production SQL still needs the
 23. **Turn off public sign-up** (You). In Supabase → Authentication → Sign In / Providers, turn off "Allow new users to sign up". The trigger fix is applied (2026-11-08, sign-ups now always get `employee`), but at 2026-11-08 the auth settings still reported sign-up on. Nobody signs up in this app, so this only removes an unused door. Tell Claude when done so it can recheck.
 
 ## Next
+
+- **Bring every page to 40/40** (Claude). Scores and all fixes are in [PAGE_AUDIT.md](PAGE_AUDIT.md). First round (wrong pay, lost records) is done; next: failed loads that look empty, pending requests hidden in other weeks, then page by page from the lowest score. Re-score after each round.
+- **Deductions and Allowances pages don't work in production** (You). They use columns or a table the live database lacks. Decide: remove them or rebuild them.
+- **2005-004, Apr 24** (HR). An approved failure-to-log (time in 6:05 AM) has no punches that day. Check if the day was paid.
 
 25. **Check names the 13th month run can't find** (You). Uploading HR's 13th month sheet (now on Payout runs → 13th month) matched 69 of 88 rows to the app. Not found (no SIL cash) include active staff spelled differently in the sheet: Mendez Juan Paolo (app: John Paulo), Rosela Reynald (app: Reynold), Kevin Pablo (app: Keven). Fix the spelling in either place, or they're left out of the BDO file and paid by hand.
 
@@ -29,6 +33,9 @@ Owner: **Claude** = code or SQL a session can do (production SQL still needs the
 
 ## Done
 
+- **Page audit, round 1** (2026-12-23). Leave filed across New Year skips January 1 and the server recounts the days; Time out works on Sunday with an open shift; a failed failure-to-log approval goes back to pending; saving an employee no longer clears clock-in sites that hadn't loaded; reopening a payslip keeps its typed tax and contributions; dashboard counts every open fund request and draft PO; Deactivate, password reset, Cancel cutoff, debit memo approve, paid and remake-file ask first.
+
+- 2026-12-23 Google Sheets sync is automatic: while an admin or operations manager has Projects open, it checks the sheet on opening, on returning to the tab and every minute (it waits while a cell is being edited). Opening the page and pressing the button no longer run two syncs at once (that made the first big sync take 72 s and left P.O. 6493141 without its project). A sync now also links any job left without a project. A failed sync shows on the page. System edits keep running to the sheet after the save replies.
 - 2026-12-23 Projects "Sync with Google Sheets" works again after the sheet's tab was renamed from "ADD-BELL" to "ATSI" (error "Unable to parse range"). The tab is found by its Google ID, and jobs follow their P.O. when rows are inserted, moved or deleted, in both directions. Dry run on production data: 61 new jobs, 99 updated, 169 moved rows, no project link changed, no duplicates. See GOTCHAS 5.
 - 2026-12-23 Purchase order form rules: Link Project (a project or "Don't link yet"), vendor, PO number, complete line items and payment terms are required; requisitioner is optional. Purchasing officer and authorized signatory are fixed. Project details can be typed only under "Don't link yet"; a linked project locks them, except a client or location the project itself is missing (3 of 880 jobs). These rules live in the form (`internalPoSaveError`); the database still only checks PO number and at least one item.
 - 2026-12-23 Purchase order form labels keep title case ("PO Number", "Project Details") through a `keepCase` prop on `Label` and `CardTitle`; other pages stay sentence case. Purchasing officer and authorized signatory names show as "First M. Last", and typing them in capitals corrects itself on leaving the box.

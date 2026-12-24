@@ -1,5 +1,7 @@
 "use client";
 
+import { writeApprovedFtlPunches } from "@/lib/ftl-approval-punches";
+import { askConfirm } from "@/components/ui/confirm-dialog";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -72,7 +74,7 @@ import {
   ftlRequestInOperationsManagerQueue,
 } from "@/lib/approval-queue-visibility";
 import { normalizeApprovedFtlClockPair } from "@/lib/ftl-ot-synthesis";
-import { removeShorterBundyPunchesForApprovedFtl } from "@/lib/timeEntries";
+import { } from "@/lib/timeEntries";
 import { ftlToApprovalFields } from "@/lib/dual-approval-display";
 import { RequestApprovalLabels } from "@/components/approval/RequestApprovalLabels";
 import { fetchApproverNameMap } from "@/lib/load-approver-names";
@@ -301,6 +303,7 @@ export default function FailureToLogApprovalPage() {
   const {
     data: ftlListData,
     loading: ftlQueryLoading,
+    error: ftlError,
     refresh: refreshFtlList,
   } = useSessionQuery<FtlApprovalListResponse>(ftlListKey, ftlListUrl, {
     enabled: Boolean(ftlListKey),
@@ -623,8 +626,16 @@ export default function FailureToLogApprovalPage() {
   }
 
   async function handleApprove(requestId: string) {
-    setApproveLoading(true);
     const selectedFailureToLog = requests.find((request) => request.id === requestId);
+    if (selectedFailureToLog) {
+      const ok = await askConfirm({
+        title: `Approve ${selectedFailureToLog.employees?.full_name || "this employee"}'s missed punches?`,
+        description: `${safeFormat(selectedFailureToLog.missed_date, "MMM dd, yyyy")}: ${ftlTimesLabel(selectedFailureToLog)}. After final approval these times count for pay and replace a shorter shift on that day.`,
+        confirmLabel: "Approve",
+      });
+      if (!ok) return;
+    }
+    setApproveLoading(true);
     if (!selectedFailureToLog || !canCurrentUserActOnRequest(selectedFailureToLog)) {
       toast.error("You do not have permission to approve this request.");
       setApproveLoading(false);
@@ -802,52 +813,35 @@ export default function FailureToLogApprovalPage() {
         });
       }
 
-      if (punchRows.length > 0) {
-        if (
-          requestData.entry_type === "both" &&
-          requestData.actual_clock_in_time &&
-          requestData.actual_clock_out_time &&
-          requestData.missed_date
-        ) {
-          const missedDateYmd = String(requestData.missed_date).split("T")[0];
-          try {
-            await removeShorterBundyPunchesForApprovedFtl(
-              supabase,
-              request.employee_id,
-              missedDateYmd,
-              requestData.actual_clock_in_time,
-              requestData.actual_clock_out_time
-            );
-          } catch (cleanupError) {
-            console.error(
-              "Error removing shorter Bundy punches before FTL insert:",
-              cleanupError
-            );
-            toast.error("FTL approved, but failed to replace existing punch rows", {
-              description:
-                cleanupError instanceof Error
-                  ? cleanupError.message
-                  : "Please check time_entries permissions.",
-            });
-            setApproveLoading(false);
-            return;
-          }
-        }
-
-        const { error: insertPunchError } = await supabase
-          .from("time_entries")
-          .insert(punchRows);
-
-        if (insertPunchError) {
-          console.error("Error creating time_entries from approved FTL:", insertPunchError);
-          toast.error("FTL approved, but failed to create punch entry", {
-            description:
-              insertPunchError.message ||
-              "Please check time_entries insertion permissions/schema.",
+      try {
+        await writeApprovedFtlPunches(supabase, {
+          employeeId: request.employee_id,
+          missedDate: requestData.missed_date,
+          punches: punchRows,
+        });
+      } catch (punchError) {
+        console.error("Error saving punches for approved FTL:", punchError);
+        const reason = punchError instanceof Error ? punchError.message : "Unknown error";
+        // Without its punches an approved request pays nothing, so put it back in the queue.
+        const { data: reopened } = await supabase
+          .from("failure_to_log")
+          .update({ status: "pending", approved_by: null, approved_at: null, updated_at: new Date().toISOString() })
+          .eq("id", requestId)
+          .eq("status", "approved")
+          .select("id");
+        if (reopened?.length) {
+          toast.error("Not approved: the punches couldn't be saved", {
+            description: `The request is still pending, so you can approve it again. (${reason})`,
           });
-          setApproveLoading(false);
-          return;
+        } else {
+          toast.error("Approved, but the punches were not saved", {
+            description: `Add them in Time entries or the hours won't be paid. (${reason})`,
+          });
         }
+        await bustCache();
+        await refreshFtlList({ force: true });
+        setApproveLoading(false);
+        return;
       }
     }
 
@@ -954,6 +948,13 @@ export default function FailureToLogApprovalPage() {
     closeRequestModal();
   }
 
+  const ftlTimesLabel = (request: FailureToLog): string => {
+    const time = (value?: string | null) => (value ? safeFormat(value, "MMM dd, h:mm a") : "missing");
+    if (request.entry_type === "in") return `In ${time(request.actual_clock_in_time)}`;
+    if (request.entry_type === "out") return `Out ${time(request.actual_clock_out_time)}`;
+    return `In ${time(request.actual_clock_in_time)}, out ${time(request.actual_clock_out_time)}`;
+  };
+
   const stats = {
     total: requests.length,
     pending: requests.filter((r) => isManagerStagePending(r)).length,
@@ -996,7 +997,7 @@ export default function FailureToLogApprovalPage() {
         />
 
         {/* Stats */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4 w-full items-stretch">
+        <div hidden={Boolean(ftlError && !ftlListData)} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4 w-full items-stretch">
           <MetricCard label="Total" value={stats.total} />
           <MetricCard label="Pending" value={stats.pending} />
           <MetricCard label="Manager approved" value={stats.approvedByManager} />
@@ -1097,6 +1098,16 @@ export default function FailureToLogApprovalPage() {
               className="animate-spin text-primary"
             />
           </div>
+        ) : ftlError && !ftlListData ? (
+          <Card>
+            <CardContent className="flex flex-col items-center gap-3 p-12 text-center" role="alert">
+              <p className="font-medium">Couldn&apos;t load the requests.</p>
+              <BodySmall>There may be some waiting for you. {ftlError}</BodySmall>
+              <Button variant="outline" onClick={() => void refreshFtlList({ force: true })}>
+                Try again
+              </Button>
+            </CardContent>
+          </Card>
         ) : requests.length === 0 ? (
           <Card>
             <CardContent className="p-12 text-center">
@@ -1172,12 +1183,7 @@ export default function FailureToLogApprovalPage() {
                         request.actual_clock_out_time ? (
                           <HStack gap="1" align="center">
                             <Icon name="Timer" size={IconSizes.sm} />
-                            Actual:{" "}
-                            {safeFormat(
-                              request.actual_clock_in_time ||
-                                request.actual_clock_out_time,
-                              "MMM dd, h:mm a"
-                            )}
+                            {ftlTimesLabel(request)}
                           </HStack>
                         ) : null}
                       </HStack>
@@ -1230,10 +1236,7 @@ export default function FailureToLogApprovalPage() {
                         </Button>
                         <Button
                           className={dbHeaderButton}
-                          onClick={() => {
-                            openRequestModal(request);
-                            handleApprove(request.id);
-                          }}
+                          onClick={() => void handleApprove(request.id)}
                           disabled={approveLoading}
                         >
                           <Icon name="Check" size={IconSizes.sm} />

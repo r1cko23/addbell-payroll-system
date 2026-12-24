@@ -61,6 +61,8 @@ export type AddbellCutoffHubInput = {
   canApprove?: boolean;
   returnReason?: string | null;
   debitMemoStatus?: string | null;
+  /** False while the payroll checks are loading or failed: they must not show as passed. */
+  checksLoaded?: boolean;
 };
 
 const STEP_DEFS: Array<Omit<AddbellCutoffStep, "status">> = [
@@ -158,6 +160,14 @@ export function deriveAddbellCutoffHub(input: AddbellCutoffHubInput): {
       sectionId: "payroll-register",
     },
   ];
+
+  if (input.checksLoaded === false) {
+    for (const check of checklist) {
+      if (check.sectionId !== "cutoff-hours") continue;
+      check.status = "pending";
+      check.detail = "Not checked yet";
+    }
+  }
 
   return { steps, primary: primaryAction(input, current), checklist };
 }

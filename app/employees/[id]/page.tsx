@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/components/ui/confirm-dialog";
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -78,7 +79,7 @@ interface ProjectAssignment {
   role: string | null;
   start_date: string;
   is_active: boolean;
-  projects: { name: string; code: string } | null;
+  projects: { id: string; name: string; code: string } | null;
 }
 
 interface AttendanceRecord {
@@ -148,6 +149,7 @@ export default function EmployeeDetailPage() {
   const [clockAllowAnywhere, setClockAllowAnywhere] = useState(false);
   const [clockRequiresOtPunch, setClockRequiresOtPunch] = useState(false);
   const [clockLoading, setClockLoading] = useState(false);
+  const [clockLoaded, setClockLoaded] = useState(false);
   const [clockSaving, setClockSaving] = useState(false);
   const [portalPasswordInput, setPortalPasswordInput] = useState("");
   const [portalSaving, setPortalSaving] = useState(false);
@@ -172,7 +174,7 @@ export default function EmployeeDetailPage() {
         .single(),
       supabase
         .from("project_assignments")
-        .select("id, role, start_date, is_active, projects:project_id ( name, code )")
+        .select("id, role, start_date, is_active, projects:project_id ( id, name, code )")
         .eq("employee_id", employeeId)
         .order("start_date", { ascending: false }),
       supabase
@@ -202,6 +204,11 @@ export default function EmployeeDetailPage() {
     if (!employee) return;
     setSaving(true);
     const firstName = toUpperRequired(editForm.first_name);
+    if (!firstName || !toUpperRequired(editForm.last_name)) {
+      toast.error("First name and last name can't be blank.");
+      setSaving(false);
+      return;
+    }
     const middleName = toUpperOrNull(editForm.middle_name);
     const lastName = toUpperRequired(editForm.last_name);
     const suffix = toUpperOrNull(editForm.suffix);
@@ -274,6 +281,7 @@ export default function EmployeeDetailPage() {
   const loadClockSites = useCallback(async () => {
     if (!employeeId || !canManageClockAccess) return;
     setClockLoading(true);
+    setClockLoaded(false);
     try {
       const res = await fetch(
         `/api/hr/employee-location-assignments?employee_id=${encodeURIComponent(employeeId)}`
@@ -290,6 +298,7 @@ export default function EmployeeDetailPage() {
       setClockOffices(json.office_locations ?? []);
       setClockSelectedIds(json.assigned_location_ids ?? []);
       setClockAllowAnywhere(!!json.allow_clock_anywhere);
+      setClockLoaded(true);
     } catch {
       toast.error("Could not load bundy clock sites.");
     } finally {
@@ -351,6 +360,15 @@ export default function EmployeeDetailPage() {
       toast.error("Custom portal password must be at least 4 characters long.");
       return;
     }
+    const ok = await askConfirm({
+      title: "Reset this employee's portal password?",
+      description: useDefaultPassword
+        ? "Their current password stops working right away. They sign in with their company ID number until they change it."
+        : "Their current password stops working right away. Give them the new one you typed.",
+      confirmLabel: "Reset password",
+      destructive: true,
+    });
+    if (!ok) return;
 
     setPortalSaving(true);
     try {
@@ -982,7 +1000,7 @@ export default function EmployeeDetailPage() {
                         >
                           {a.projects ? (
                             <Link
-                              href={`/projects/${a.projects.code}`}
+                              href={`/projects/${a.projects.id}`}
                               className="text-sm font-medium text-primary hover:underline"
                             >
                               {a.projects.code} — {a.projects.name}
@@ -1030,7 +1048,7 @@ export default function EmployeeDetailPage() {
                           <TableCell>
                             {a.projects ? (
                               <Link
-                                href={`/projects/${a.projects.code}`}
+                                href={`/projects/${a.projects.id}`}
                                 className="text-primary hover:underline"
                               >
                                 {a.projects.code} — {a.projects.name}
@@ -1078,6 +1096,13 @@ export default function EmployeeDetailPage() {
                 <CardContent className="space-y-4">
                   {clockLoading ? (
                     <p className="text-sm text-muted-foreground">Loading locations...</p>
+                  ) : !clockLoaded ? (
+                    <div role="alert" className="flex flex-wrap items-center gap-3">
+                      <p className="text-sm text-destructive">Couldn&apos;t load the clock-in sites.</p>
+                      <Button type="button" variant="outline" size="sm" onClick={() => void loadClockSites()}>
+                        Try again
+                      </Button>
+                    </div>
                   ) : clockOffices.length === 0 ? (
                     <p className="text-sm text-destructive">Clock locations are not set up yet.</p>
                   ) : (

@@ -19,6 +19,12 @@ describe("deriveAddbellCutoffHub", () => {
     }
   });
 
+  test("checks that have not loaded never show as passed", () => {
+    const hours = (h: ReturnType<typeof hub>) => h.checklist.filter((c) => c.sectionId === "cutoff-hours").map((c) => c.status);
+    expect(new Set(hours(hub({ checksLoaded: false })))).toEqual(new Set(["pending"]));
+    expect(new Set(hours(hub({ checksLoaded: true })))).toEqual(new Set(["pass"]));
+  });
+
   test("clean hours go to build", () => {
     const h = hub({});
     expect(current(h)).toBe("build");

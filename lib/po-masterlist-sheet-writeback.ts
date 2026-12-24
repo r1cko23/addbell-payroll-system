@@ -192,7 +192,7 @@ export async function cancelPoMasterlistSheetWriteback(
  * Safe to call after a successful Postgres save.
  */
 export function schedulePoMasterlistSheetWriteback(jobId: string): void {
-  void (async () => {
+  const work = (async () => {
     try {
       await enqueuePoMasterlistSheetWriteback(jobId);
       await flushPoMasterlistSheetWritebackQueue();
@@ -204,6 +204,15 @@ export function schedulePoMasterlistSheetWriteback(jobId: string): void {
       );
     }
   })();
+  keepRunningAfterResponse(work);
+}
+
+/** Vercel can pause a function once it has replied. This is what `waitUntil` in @vercel/functions calls; elsewhere it does nothing. */
+function keepRunningAfterResponse(work: Promise<unknown>): void {
+  const vercel = (globalThis as Record<symbol, { get?: () => { waitUntil?: (p: Promise<unknown>) => void } | undefined } | undefined>)[
+    Symbol.for("@vercel/request-context")
+  ];
+  vercel?.get?.()?.waitUntil?.(work);
 }
 
 export type FlushPoMasterlistSheetWritebackResult = {

@@ -1,5 +1,6 @@
 "use client";
 
+import { savedGovAmounts, type GovAmounts } from "@/lib/payroll/saved-gov-amounts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -300,14 +301,6 @@ function fingerprintOtherDeductionRows(rows: OtherDeductionRow[]): string {
   );
 }
 
-type GovOverridesState = {
-  sssReg: number | null;
-  sssWisp: number | null;
-  phil: number | null;
-  pagibig: number | null;
-  tax: number | null;
-};
-
 type PayslipEditBaseline = {
   payslipId: string | null;
   dbGrossPay: number;
@@ -343,7 +336,7 @@ export default function PayslipsPage() {
   const [payrollRunStatus, setPayrollRunStatus] = useState<string | null>(null);
   const [attendance, setAttendance] = useState<WeeklyAttendance | null>(null);
   const [deductions, setDeductions] = useState<EmployeeDeductions | null>(null);
-  const [govContributionOverrides, setGovContributionOverrides] = useState<GovOverridesState>({
+  const [govContributionOverrides, setGovContributionOverrides] = useState<GovAmounts>({
     sssReg: null,
     sssWisp: null,
     phil: null,
@@ -534,7 +527,8 @@ export default function PayslipsPage() {
     } | null,
     adjRows: AdjustmentRow[],
     otherRows: OtherDeductionRow[],
-    allowanceAmountForBaseline: string
+    allowanceAmountForBaseline: string,
+    gov: GovAmounts
   ) => {
     if (!row) {
       payslipEditBaselineRef.current = null;
@@ -546,7 +540,7 @@ export default function PayslipsPage() {
         adjFp: fingerprintAdjustmentRows(adjRows),
         otherFp: fingerprintOtherDeductionRows(otherRows),
         allowanceFp: allowanceAmountForBaseline,
-        govFp: JSON.stringify(govContributionOverrides),
+        govFp: JSON.stringify(gov),
       };
     }
     setPayslipBaselineTick((n) => n + 1);
@@ -881,7 +875,7 @@ export default function PayslipsPage() {
       if (payrollRunId) {
         existingPayslipQuery = existingPayslipQuery.eq("payroll_run_id", payrollRunId);
       }
-      const [{ data: existingPayslipRows }, { data: cutoffAllowanceRow }] =
+      const [{ data: existingPayslipRows, error: existingPayslipError }, { data: cutoffAllowanceRow }] =
         await Promise.all([
           existingPayslipQuery,
           supabase
@@ -893,10 +887,14 @@ export default function PayslipsPage() {
             .eq("period_start", periodStartStr)
             .maybeSingle(),
         ]);
+      if (existingPayslipError) throw existingPayslipError;
       const existingPayslipRow = Array.isArray(existingPayslipRows)
         ? existingPayslipRows[0]
         : null;
 
+      const savedGov = savedGovAmounts(
+        existingPayslipRow?.deductions_breakdown as Record<string, unknown> | null | undefined
+      );
       const mergedAdjRowsForBaseline = existingPayslipRow
         ? mergeAdjustmentRowsFromSaved(
             existingPayslipRow.adjustment_amount ?? 0,
@@ -921,6 +919,7 @@ export default function PayslipsPage() {
           pagibig_amount: existingPayslipRow.pagibig_amount ?? 0,
           withholding_tax: typeof ded.tax === "number" ? ded.tax : 0,
         });
+        setGovContributionOverrides(savedGov);
       } else {
         setSavedPayslip(null);
       }
@@ -1698,7 +1697,8 @@ export default function PayslipsPage() {
             : null,
           mergedAdjRowsForBaseline,
           nextOtherDeductionRows,
-          nextAllowanceAmount
+          nextAllowanceAmount,
+          savedGov
         );
       } catch (dedErr) {
         console.error("Exception loading deductions:", dedErr);
@@ -1733,7 +1733,8 @@ export default function PayslipsPage() {
             : null,
           mergedAdjRowsForBaseline,
           fallbackOther,
-          fallbackAllowanceAmount
+          fallbackAllowanceAmount,
+          savedGov
         );
       }
     } catch (error) {
@@ -2823,6 +2824,11 @@ export default function PayslipsPage() {
   }, [govContributionOverrides, weeklyStatutoryAuto]);
 
   const govDed = weeklyStatutory.total;
+  const govDiffersFromAuto =
+    monthAfterStatutory !== null &&
+    (["sssReg", "sssWisp", "phil", "pagibig"] as const).some(
+      (k) => Math.abs(weeklyStatutory[k] - weeklyStatutoryAuto[k]) >= 0.005
+    );
 
   /** Manual tax only: auto BIR semi-monthly WH is disabled until HR enters an amount. */
   const tax = useMemo(
@@ -3162,6 +3168,28 @@ export default function PayslipsPage() {
                             ? `${format(parseISO(`${monthAfterStatutory.contributionMonth}-01`), "MMMM yyyy")} contributions: PhilHealth on basic ${formatCurrency(monthAfterStatutory.basic)}, SSS on gross ${formatCurrency(monthAfterStatutory.gross)}.`
                             : "Deducted on the last cutoff of the month, for the previous month."}
                         </BodySmall>
+                        {govDiffersFromAuto && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <BodySmall className="text-xs text-muted-foreground">
+                              These differ from the automatic amounts: SSS {weeklyStatutoryAuto.sssReg.toFixed(2)}, WISP{" "}
+                              {weeklyStatutoryAuto.sssWisp.toFixed(2)}, PhilHealth {weeklyStatutoryAuto.phil.toFixed(2)}, Pag-IBIG{" "}
+                              {weeklyStatutoryAuto.pagibig.toFixed(2)}.
+                            </BodySmall>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isLocked}
+                              onClick={() =>
+                                setGovContributionOverrides((prev) => ({
+                                  ...prev, sssReg: null, sssWisp: null, phil: null, pagibig: null,
+                                }))
+                              }
+                            >
+                              Use automatic amounts
+                            </Button>
+                          </div>
+                        )}
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 w-full">
                           {monthlySalary > 0 ? (
                             <>

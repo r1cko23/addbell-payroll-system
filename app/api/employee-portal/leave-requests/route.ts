@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { isSchemaMissingTableOrRelationError } from "@/lib/postgrestSchema";
 import { loadApproverNameMap } from "@/lib/load-approver-names";
 import { CACHE_TTL, cachedJson } from "@/lib/cache";
+import { countLeaveDays } from "@/lib/leave-days";
 export { dynamic } from "@/lib/api-route-segment";
 
 
@@ -216,6 +217,32 @@ export async function POST(req: NextRequest) {
     const admin = getAdminClient();
     const leaveTypeCandidates = getLeaveTypeCandidates(body.leave_type);
 
+    // Recount here: the page's total is wrong when it couldn't load the holidays.
+    let totalDays = body.total_days;
+    if (body.selected_dates?.length) {
+      const { data: holidays, error: holidaysError } = await admin
+        .from("holidays")
+        .select("holiday_date")
+        .in("holiday_date", body.selected_dates);
+      if (holidaysError) {
+        return NextResponse.json(
+          { error: "Couldn't check the holidays, so your request was not sent. Please try again." },
+          { status: 503 }
+        );
+      }
+      totalDays = countLeaveDays(
+        body.selected_dates,
+        body.half_day_dates ?? [],
+        (holidays ?? []).map((h) => String(h.holiday_date).slice(0, 10))
+      );
+      if (totalDays <= 0) {
+        return NextResponse.json(
+          { error: "The dates you picked are all holidays, so no leave is needed." },
+          { status: 400 }
+        );
+      }
+    }
+
     let inserted: { id: string } | null = null;
     let lastError: { message: string } | null = null;
 
@@ -228,7 +255,7 @@ export async function POST(req: NextRequest) {
           leave_subtype: body.leave_subtype || null,
           start_date: body.start_date,
           end_date: body.end_date,
-          total_days: body.total_days,
+          total_days: totalDays,
           selected_dates: body.selected_dates || null,
           half_day_dates: body.half_day_dates || [],
           reason: body.reason || null,

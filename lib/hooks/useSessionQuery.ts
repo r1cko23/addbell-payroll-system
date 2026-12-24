@@ -82,6 +82,7 @@ export function useSessionQuery<T>(
   const [validating, setValidating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const gen = useRef(0);
+  const dataKey = useRef<string | null>(null);
   const lastFocusForceAt = useRef(0);
 
   const refresh = useCallback(async (opts?: { force?: boolean }) => {
@@ -139,8 +140,11 @@ export function useSessionQuery<T>(
       setData(cached.data);
       setLoading(false);
     } else {
+      // Rows of the previous week or filter must not sit under the new one.
+      if (dataKey.current !== key) setData(null);
       setLoading(true);
     }
+    dataKey.current = key;
 
     void refresh();
   }, [enabled, key, url, ttl, refresh]);

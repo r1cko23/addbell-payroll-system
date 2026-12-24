@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { askConfirm } from "@/components/ui/confirm-dialog";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { format } from "date-fns";
 import { createClient } from "@/lib/supabase/client";
@@ -245,12 +246,17 @@ export default function EmployeesPage() {
   const [modalClockSelectedIds, setModalClockSelectedIds] = useState<string[]>([]);
   const [modalAllowClockAnywhere, setModalAllowClockAnywhere] = useState(false);
   const [modalClockLoading, setModalClockLoading] = useState(false);
+  // Sites are saved only when they loaded for the person in this form; saving blanks would erase them.
+  const [modalClockLoaded, setModalClockLoaded] = useState(false);
+  const modalClockRequest = useRef(0);
 
   function setUpperField<K extends keyof typeof formData>(key: K, value: string) {
     setFormData((prev) => ({ ...prev, [key]: toUpperInput(value) }));
   }
 
   async function loadModalClockSites(employeeId: string | null) {
+    const request = ++modalClockRequest.current;
+    setModalClockLoaded(false);
     if (!canAssignClockSites) return;
     setModalClockLoading(true);
     try {
@@ -267,17 +273,20 @@ export default function EmployeesPage() {
       if (!res.ok) {
         throw new Error(json.error || "Failed to load clock sites");
       }
+      if (request !== modalClockRequest.current) return;
       setModalClockOffices(json.office_locations ?? []);
       setModalClockSelectedIds(json.assigned_location_ids ?? []);
       setModalAllowClockAnywhere(!!json.allow_clock_anywhere);
+      setModalClockLoaded(true);
     } catch (e: unknown) {
+      if (request !== modalClockRequest.current) return;
       console.error(e);
       toast.error("Could not load bundy clock sites for this form.");
       setModalClockOffices([]);
       setModalClockSelectedIds([]);
       setModalAllowClockAnywhere(false);
     } finally {
-      setModalClockLoading(false);
+      if (request === modalClockRequest.current) setModalClockLoading(false);
     }
   }
 
@@ -436,6 +445,10 @@ export default function EmployeesPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const companyIdNo = toUpperRequired(formData.company_id_no);
+    if (!companyIdNo || !toUpperRequired(formData.first_name) || !toUpperRequired(formData.last_name)) {
+      toast.error("Company ID, first name and last name can't be blank.");
+      return;
+    }
     const biometricId = formData.employee_code.trim();
     if (!/^\d+$/.test(biometricId)) {
       toast.error("Time clock / biometric ID must be digits only (e.g. 10001).");
@@ -539,7 +552,9 @@ export default function EmployeesPage() {
         });
       }
 
-      if (canAssignClockSites && savedEmployeeId) {
+      if (canAssignClockSites && savedEmployeeId && !modalClockLoaded) {
+        toast.warning("Clock-in sites had not loaded, so they were left as they were.");
+      } else if (canAssignClockSites && savedEmployeeId) {
         const clockRes = await fetch("/api/hr/employee-location-assignments", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
@@ -567,6 +582,15 @@ export default function EmployeesPage() {
 
   async function toggleEmployeeStatus(employee: Employee) {
     const newStatus = employee.employment_status === "active" ? "inactive" : "active";
+    if (newStatus === "inactive") {
+      const ok = await askConfirm({
+        title: `Deactivate ${fullName(employee)}?`,
+        description: "They will be left out of new payroll runs and lists of active employees. You can activate them again later.",
+        confirmLabel: "Deactivate",
+        destructive: true,
+      });
+      if (!ok) return;
+    }
     try {
       const { error } = await supabase.from("employees").update({ employment_status: newStatus } as never).eq("id", employee.id);
       if (error) throw error;
@@ -1391,6 +1415,20 @@ export default function EmployeesPage() {
                   <div className="rounded-xl border bg-muted/20 p-3">
                     {modalClockLoading ? (
                       <p className="text-sm text-muted-foreground">Loading locations...</p>
+                    ) : !modalClockLoaded ? (
+                      <div role="alert" className="flex flex-wrap items-center gap-3">
+                        <p className="text-sm text-destructive">
+                          Couldn&apos;t load the clock-in sites. Saving now leaves them as they are.
+                        </p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void loadModalClockSites(editingEmployee?.id ?? null)}
+                        >
+                          Try again
+                        </Button>
+                      </div>
                     ) : modalClockOffices.length === 0 ? (
                       <p className="text-sm text-destructive">Clock locations are not set up yet.</p>
                     ) : (

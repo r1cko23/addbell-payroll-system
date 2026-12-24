@@ -10,6 +10,7 @@ vi.mock("@/lib/po-masterlist-job-sync", async (orig) => ({
   syncCatalogFromMasterlistJob: vi.fn(),
 }));
 
+import { syncCatalogFromMasterlistJob } from "@/lib/po-masterlist-job-sync";
 import { pullPoMasterlistFromSheet } from "@/lib/po-masterlist-sheet-pull";
 import { poMasterlistSheetRowFingerprint } from "@/lib/po-masterlist-sheet-row";
 
@@ -89,6 +90,14 @@ describe("pulling a sheet whose rows moved", () => {
     const result = await pullPoMasterlistFromSheet(fakeAdmin(jobs));
     expect(result.errors).toBe(0);
     expect(jobs.map((j) => [j.po_number, j.sheet_row])).toEqual([["PO-1", null], ["PO-2", 4]]);
+  });
+
+  it("links a job left without a project by an interrupted sync, and only that one", async () => {
+    const jobs = [dbJob(1, 4), { ...dbJob(2, 5), project_id: null }];
+    collect.mockResolvedValue([sheetRow(1, 4), sheetRow(2, 5)]);
+    vi.mocked(syncCatalogFromMasterlistJob).mockClear();
+    await pullPoMasterlistFromSheet(fakeAdmin(jobs));
+    expect(vi.mocked(syncCatalogFromMasterlistJob).mock.calls.map(([, job]) => job.id)).toEqual(["job-2"]);
   });
 
   it("adds no duplicates once there are more than 1,000 jobs", async () => {

@@ -37,21 +37,7 @@ export type AdminDashboardPayload = {
 export async function loadAdminDashboardPayload(): Promise<AdminDashboardPayload> {
   const supabase = getAdminClient();
 
-  const [
-    { count: totalEmp },
-    { count: activeEmp },
-    { count: totalProj },
-    { count: activeProj },
-    { count: pendingFR },
-    { count: pendingPO },
-    { count: pendingLeave },
-    { count: pendingOT },
-    { count: pendingFTL },
-    projData,
-    frData,
-    poData,
-    contractData,
-  ] = await Promise.all([
+  const results = await Promise.all([
     supabase.from("employees").select("*", { count: "exact", head: true }),
     supabase
       .from("employees")
@@ -65,11 +51,11 @@ export async function loadAdminDashboardPayload(): Promise<AdminDashboardPayload
     supabase
       .from("fund_requests")
       .select("*", { count: "exact", head: true })
-      .eq("status", "pending"),
+      .in("status", ["pending", "project_manager_approved", "purchasing_officer_approved"]),
     supabase
       .from("purchase_orders")
       .select("*", { count: "exact", head: true })
-      .eq("status", "pending"),
+      .eq("status", "draft"),
     supabase
       .from("leave_requests")
       .select("*", { count: "exact", head: true })
@@ -103,6 +89,25 @@ export async function loadAdminDashboardPayload(): Promise<AdminDashboardPayload
       .limit(5),
     supabase.from("projects").select("contract_value"),
   ]);
+  // A failed count must not show as 0: that reads as "nothing waiting".
+  const failed = results.find((result) => result.error);
+  if (failed?.error) throw new Error(failed.error.message);
+
+  const [
+    { count: totalEmp },
+    { count: activeEmp },
+    { count: totalProj },
+    { count: activeProj },
+    { count: pendingFR },
+    { count: pendingPO },
+    { count: pendingLeave },
+    { count: pendingOT },
+    { count: pendingFTL },
+    projData,
+    frData,
+    poData,
+    contractData,
+  ] = results;
 
   const totalProjectValue = (contractData.data || []).reduce(
     (s: number, p: { contract_value?: number | null }) =>

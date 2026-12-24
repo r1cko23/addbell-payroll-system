@@ -1,7 +1,7 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Toaster, toast } from "react-hot-toast";
 
@@ -12,7 +12,6 @@ export const fetchCache = "force-no-store";
 
 function ResetPasswordClient() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const supabase = useMemo(() => createClient(), []);
 
   const [newPassword, setNewPassword] = useState("");
@@ -20,138 +19,65 @@ function ResetPasswordClient() {
   const [loading, setLoading] = useState(false);
   const [canReset, setCanReset] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
-  const [sessionAttempted, setSessionAttempted] = useState(false);
+  const [checking, setChecking] = useState(true);
+  const [email, setEmail] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const started = useRef(false);
 
   useEffect(() => {
-    // Supabase puts auth failures in the hash (#error=...&error_code=otp_expired).
-    // Parse this before getSession / listeners so a stale session cannot enable the form.
-    if (typeof window !== "undefined") {
-      const hash = window.location.hash || "";
-      const hashParams = hash.startsWith("#")
-        ? new URLSearchParams(hash.slice(1))
-        : null;
-      const error =
-        hashParams?.get("error") || searchParams?.get("error");
-      const errorCode =
-        hashParams?.get("error_code") || searchParams?.get("error_code");
-      const errorDescription =
-        hashParams?.get("error_description") ||
-        searchParams?.get("error_description");
+    // The link works once, so it must be used only once even if this effect runs twice.
+    if (started.current) return;
+    started.current = true;
+    const badLink = "This reset link is invalid or has expired.";
 
-      if (error) {
-        let errorMessage =
-          "This reset link is invalid or has expired. Request a new one.";
-        if (errorCode === "otp_expired" || error === "access_denied") {
-          errorMessage = errorDescription
-            ? decodeURIComponent(errorDescription.replace(/\+/g, " "))
-            : "This reset link has expired. Please request a new password reset email.";
-        }
-        setLinkError(errorMessage);
-        setCanReset(false);
-        setSessionAttempted(true);
-        return;
-      }
-    }
-
-    // Mark the page ready when the recovery link has been used
-    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") {
-        setCanReset(true);
-      }
-    });
-
-    supabase.auth.getSession().then(({ data: sessionData }) => {
-      if (sessionData.session) {
-        setCanReset(true);
-      }
-    });
-
-    // Some recovery links include a query param; honor it as a fallback
-    if (searchParams?.get("type") === "recovery") {
-      setCanReset(true);
-    }
-
-    // Handle PKCE code exchange (new Supabase reset links)
-    const code = searchParams?.get("code");
-    const type = searchParams?.get("type");
-    if (code && type === "recovery") {
-      supabase.auth
-        .exchangeCodeForSession(code)
-        .then(({ error }) => {
-          if (error) {
-            setLinkError(
-              error.message ||
-                "This reset link is invalid or has expired. Request a new one."
-            );
-            setCanReset(false);
-          } else {
-            setCanReset(true);
-            setLinkError(null);
-          }
-        })
-        .catch((err) => {
-          setLinkError(
-            err?.message ||
-              "This reset link is invalid or has expired. Request a new one."
-          );
-          setCanReset(false);
-        });
-    }
-
-    // Handle hash-based recovery links (#access_token=...&refresh_token=...&type=recovery)
-    if (!sessionAttempted && typeof window !== "undefined") {
-      const hash = window.location.hash || "";
-      if (hash.startsWith("#")) {
-        const params = new URLSearchParams(hash.slice(1));
-        const accessToken = params.get("access_token");
-        const refreshToken = params.get("refresh_token");
-        const typeParam = params.get("type");
-        const error = params.get("error");
-
-        // Skip if there's an error in the hash
-        if (error) {
-          setSessionAttempted(true);
+    void (async () => {
+      const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+      const query = new URLSearchParams(window.location.search);
+      try {
+        if (hash.get("error") || query.get("error")) {
+          setLinkError(badLink);
           return;
         }
-
-        if (accessToken && refreshToken && typeParam === "recovery") {
-          supabase.auth
-            .setSession({
-              access_token: accessToken,
-              refresh_token: refreshToken,
-            })
-            .then(({ error }) => {
-              if (error) {
-                setLinkError(
-                  error.message ||
-                    "This reset link is invalid or has expired. Request a new one."
-                );
-                setCanReset(false);
-              } else {
-                setCanReset(true);
-                setLinkError(null);
-              }
-            })
-            .catch((err) => {
-              setLinkError(
-                err?.message ||
-                  "This reset link is invalid or has expired. Request a new one."
-              );
-              setCanReset(false);
-            })
-            .finally(() => setSessionAttempted(true));
-        } else {
-          setSessionAttempted(true);
+        const accessToken = hash.get("access_token");
+        const refreshToken = hash.get("refresh_token");
+        if (accessToken && refreshToken && hash.get("type") === "recovery") {
+          const { error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+          if (error) setLinkError(badLink);
+          else {
+            window.history.replaceState(null, "", window.location.pathname);
+            setCanReset(true);
+          }
+          return;
         }
-      } else {
-        setSessionAttempted(true);
+        // The Supabase client exchanges a ?code= link by itself; getSession waits for that.
+        const { data } = await supabase.auth.getSession();
+        if (data.session) setCanReset(true);
+        else if (query.get("code")) setLinkError(badLink);
+      } catch (error) {
+        console.error("Reading the reset link failed:", error);
+        setLinkError("Couldn't check the reset link. Check your connection and reload the page.");
+      } finally {
+        setChecking(false);
       }
-    }
+    })();
+  }, [supabase]);
 
-    return () => {
-      authListener.subscription?.unsubscribe();
-    };
-  }, [supabase, searchParams, sessionAttempted]);
+  const handleSendLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSending(true);
+    const response = await fetch("/api/auth/reset-request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    }).catch(() => null);
+    setSending(false);
+    if (!response?.ok) {
+      toast.error("Couldn't send the link. Check your connection and try again.");
+      return;
+    }
+    setSent(true);
+  };
 
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -212,17 +138,53 @@ function ResetPasswordClient() {
               Reset password
             </h1>
             <p className="text-muted-foreground text-sm">
-              Enter a new password for your account.
+              {canReset || checking
+                ? "Enter a new password for your account."
+                : linkError ?? "Open this page from the link in your reset email, or get a new link."}
             </p>
           </div>
 
+          {checking ? (
+            <p role="status" className="text-center text-sm text-muted-foreground">Checking your link…</p>
+          ) : !canReset ? (
+            sent ? (
+              <p role="status" className="text-sm text-foreground">
+                If {email.trim()} has an account, a new link is on its way. Links can be sent once every 5 minutes,
+                so check your spam folder before asking again.
+              </p>
+            ) : (
+              <form onSubmit={handleSendLink} className="space-y-5">
+                <div>
+                  <label htmlFor="reset-email" className="block text-sm font-medium text-foreground mb-2">
+                    Email
+                  </label>
+                  <input
+                    id="reset-email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full px-4 py-3 border border-input rounded-lg bg-background focus:ring-2 focus:ring-ring focus:border-transparent transition text-foreground"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={sending}
+                  className="w-full bg-primary text-primary-foreground py-3 rounded-lg font-semibold hover:opacity-90 transition disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+                >
+                  {sending ? "Sending…" : "Send new link"}
+                </button>
+              </form>
+            )
+          ) : (
           <form onSubmit={handleReset} className="space-y-5">
             <div>
               <label
                 htmlFor="new-password"
                 className="block text-sm font-medium text-foreground mb-2"
               >
-                New Password
+                New password
               </label>
               <input
                 id="new-password"
@@ -241,7 +203,7 @@ function ResetPasswordClient() {
                 htmlFor="confirm-password"
                 className="block text-sm font-medium text-foreground mb-2"
               >
-                Confirm Password
+                Confirm password
               </label>
               <input
                 id="confirm-password"
@@ -257,26 +219,13 @@ function ResetPasswordClient() {
 
             <button
               type="submit"
-              disabled={loading || !canReset}
+              disabled={loading}
               className="w-full bg-primary text-primary-foreground py-3 rounded-lg font-semibold hover:opacity-90 transition disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
             >
-              {loading ? "Updating password..." : "Update Password"}
+              {loading ? "Updating password..." : "Update password"}
             </button>
-
-            {!canReset && !linkError && (
-              <p className="text-sm text-warning">
-                Open this page from the password reset link we sent to your
-                email to continue.
-              </p>
-            )}
-
-            {linkError && (
-              <p className="text-sm text-destructive">
-                {linkError} If this link just expired, request a new reset email
-                and use it within a few minutes.
-              </p>
-            )}
           </form>
+          )}
         </div>
 
         <div className="mt-6 text-center text-sm text-muted-foreground">

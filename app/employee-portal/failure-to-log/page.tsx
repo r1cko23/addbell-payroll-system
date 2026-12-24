@@ -111,12 +111,6 @@ export default function FailureToLogPage() {
   const pageLoading = !employee || ftlLoading;
 
   useEffect(() => {
-    if (ftlLoadError) {
-      toast.error("Failed to load requests");
-    }
-  }, [ftlLoadError]);
-
-  useEffect(() => {
     const sessionData = localStorage.getItem("employee_session");
     if (!sessionData) {
       router.push("/employee-login");
@@ -321,7 +315,7 @@ export default function FailureToLogPage() {
                     Pending
                   </BodySmall>
                 </HStack>
-                <StatValue>{pendingCount}</StatValue>
+                <StatValue>{ftlLoadError && !ftlData ? "–" : pendingCount}</StatValue>
               </VStack>
             </CardContent>
           </Card>
@@ -338,7 +332,7 @@ export default function FailureToLogPage() {
                     Approved
                   </BodySmall>
                 </HStack>
-                <StatValue>{approvedCount}</StatValue>
+                <StatValue>{ftlLoadError && !ftlData ? "–" : approvedCount}</StatValue>
               </VStack>
             </CardContent>
           </Card>
@@ -355,7 +349,7 @@ export default function FailureToLogPage() {
                     Total requests
                   </BodySmall>
                 </HStack>
-                <StatValue>{requests.length}</StatValue>
+                <StatValue>{ftlLoadError && !ftlData ? "–" : requests.length}</StatValue>
               </VStack>
             </CardContent>
           </Card>

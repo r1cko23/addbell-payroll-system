@@ -1,6 +1,8 @@
 "use client";
 
 import { LoadError } from "@/components/ui/load-error";
+import { useUnsavedGuard } from "@/lib/hooks/useUnsavedGuard";
+import { isRunLocked, runForEmployee, type WeekRun } from "@/lib/payroll/run-for-week";
 import { savedGovAmounts, type GovAmounts } from "@/lib/payroll/saved-gov-amounts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -316,7 +318,7 @@ export default function PayslipsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const supabase = createClient();
-  const { canAccessSalaryInfo, canUpdatePayslip, loading: roleLoading } = useUserRole();
+  const { canAccessSalaryInfo, loading: roleLoading } = useUserRole();
   const { canRead, loading: permissionsLoading } = usePermissions();
   const hasPayslipsAccess = canAccessSalaryInfo || canRead("payslips");
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -345,6 +347,13 @@ export default function PayslipsPage() {
     pagibig: null,
     tax: null,
   });
+  // The form shows only once this employee and week have loaded, so it never mixes two people.
+  const latestLoad = useRef(0);
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  const selectionKey = `${selectedEmployeeId}|${format(periodStart, "yyyy-MM-dd")}`;
+  const selectionRef = useRef(selectionKey);
+  selectionRef.current = selectionKey;
+  const [payslipLoadFailed, setPayslipLoadFailed] = useState(false);
   const payslipEditBaselineRef = useRef<PayslipEditBaseline | null>(null);
   const [payslipBaselineTick, setPayslipBaselineTick] = useState(0);
 
@@ -371,9 +380,6 @@ export default function PayslipsPage() {
   useEffect(() => {
     const employeeId = searchParams.get("employee_id");
     const periodStartStr = searchParams.get("period_start");
-    const runId = searchParams.get("payroll_run_id");
-
-    if (runId) setPayrollRunId(runId);
 
     const uuidRegex =
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -392,31 +398,6 @@ export default function PayslipsPage() {
     // Intentionally run once on mount; params shouldn't be reactive for editing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // If editing from a payroll run, only lock after finalization.
-  useEffect(() => {
-    let cancelled = false;
-    async function loadRunStatus(runId: string) {
-      try {
-        const { data, error } = await supabase
-          .from("payroll_runs")
-          .select("status")
-          .eq("id", runId)
-          .single();
-        if (error) throw error;
-        if (!cancelled) setPayrollRunStatus((data as any)?.status ?? null);
-      } catch {
-        if (!cancelled) setPayrollRunStatus(null);
-      }
-    }
-
-    if (payrollRunId) loadRunStatus(payrollRunId);
-    else setPayrollRunStatus(null);
-
-    return () => {
-      cancelled = true;
-    };
-  }, [payrollRunId, supabase]);
 
   /**
    * Weekly pay (Wed–Tue): statutory month = calendar month of period end (Tuesday).
@@ -532,19 +513,15 @@ export default function PayslipsPage() {
     allowanceAmountForBaseline: string,
     gov: GovAmounts
   ) => {
-    if (!row) {
-      payslipEditBaselineRef.current = null;
-    } else {
-      payslipEditBaselineRef.current = {
-        payslipId: row.id,
-        dbGrossPay: Number(row.gross_pay ?? 0),
-        dbAdjustmentAmount: Number(row.adjustment_amount ?? 0),
-        adjFp: fingerprintAdjustmentRows(adjRows),
-        otherFp: fingerprintOtherDeductionRows(otherRows),
-        allowanceFp: allowanceAmountForBaseline,
-        govFp: JSON.stringify(gov),
-      };
-    }
+    payslipEditBaselineRef.current = {
+      payslipId: row?.id ?? null,
+      dbGrossPay: Number(row?.gross_pay ?? 0),
+      dbAdjustmentAmount: Number(row?.adjustment_amount ?? 0),
+      adjFp: fingerprintAdjustmentRows(adjRows),
+      otherFp: fingerprintOtherDeductionRows(otherRows),
+      allowanceFp: allowanceAmountForBaseline,
+      govFp: JSON.stringify(gov),
+    };
     setPayslipBaselineTick((n) => n + 1);
   };
 
@@ -657,7 +634,7 @@ export default function PayslipsPage() {
       setCalculatedTotalGrossPay(null);
       // Only load attendance if employee is found in the list
       if (emp) {
-        loadAttendanceAndDeductions();
+        loadAttendanceAndDeductions(emp);
       } else if (employees.length > 0) {
         // Employee not found in list - might be a stale selection
         console.warn(
@@ -665,7 +642,7 @@ export default function PayslipsPage() {
         );
       }
     }
-  }, [selectedEmployeeId, periodStart, employees, payrollRunId]);
+  }, [selectedEmployeeId, periodStart, employees]);
 
   useEffect(() => {
     if (!selectedEmployee?.id) {
@@ -839,7 +816,27 @@ export default function PayslipsPage() {
     }
   }
 
-  async function loadAttendanceAndDeductions() {
+  async function loadAttendanceAndDeductions(emp = selectedEmployee) {
+    // The reload after a save must not cancel the load of someone picked while it was saving.
+    if (selectionKey !== selectionRef.current) return;
+    const load = ++latestLoad.current;
+    setLoadedFor(null);
+    const stale = () => load !== latestLoad.current;
+    setPayslipLoadFailed(false);
+    payslipEditBaselineRef.current = null;
+    setPayslipBaselineTick((n) => n + 1);
+    try {
+      await loadPayslipInputs(emp, stale);
+      if (!stale()) setLoadedFor(selectionKey);
+    } catch (error) {
+      if (stale()) return;
+      console.error("Error loading payslip data:", error);
+      setPayslipLoadFailed(true);
+    }
+  }
+
+  /** `stale()` turns true once another employee or week is picked: stop before touching the form. */
+  async function loadPayslipInputs(selectedEmployee: Employee | null, stale: () => boolean) {
     if (!selectedEmployeeId) return;
     setCalculatedTotalGrossPay(null);
 
@@ -866,6 +863,16 @@ export default function PayslipsPage() {
         periodEndDate: periodEnd.toISOString(),
       });
 
+      const { data: weekRuns, error: weekRunsError } = await supabase
+        .from("payroll_runs")
+        .select("id, status, selected_employee_ids")
+        .eq("cutoff_start", periodStartStr);
+      if (weekRunsError) throw weekRunsError;
+      if (stale()) return;
+      const run = runForEmployee((weekRuns ?? []) as WeekRun[], selectedEmployeeId, searchParams.get("payroll_run_id"));
+      setPayrollRunId(run?.id ?? null);
+      setPayrollRunStatus(run?.status ?? null);
+
       // Load saved payslip for this employee + period (if any). When present, we display DB values and lock edits.
       let existingPayslipQuery = supabase
         .from("payslips")
@@ -875,8 +882,8 @@ export default function PayslipsPage() {
         .eq("period_end", periodEndStr)
         .order("created_at", { ascending: false })
         .limit(1);
-      if (payrollRunId) {
-        existingPayslipQuery = existingPayslipQuery.eq("payroll_run_id", payrollRunId);
+      if (run) {
+        existingPayslipQuery = existingPayslipQuery.eq("payroll_run_id", run.id);
       }
       const [{ data: existingPayslipRows, error: existingPayslipError }, { data: cutoffAllowanceRow }] =
         await Promise.all([
@@ -891,6 +898,7 @@ export default function PayslipsPage() {
             .maybeSingle(),
         ]);
       if (existingPayslipError) throw existingPayslipError;
+      if (stale()) return;
       const existingPayslipRow = Array.isArray(existingPayslipRows)
         ? existingPayslipRows[0]
         : null;
@@ -946,9 +954,8 @@ export default function PayslipsPage() {
         .gte("end_date", leaveLookbackStartStr)
         .in("status", ["approved_by_manager", "approved_by_hr"]);
 
-      if (leaveError) {
-        console.warn("Error loading leave requests:", leaveError);
-      }
+      if (leaveError) throw leaveError;
+      if (stale()) return;
 
       const leaveDatesMap = buildLeaveDatesMap(
         leaveData || [],
@@ -1005,12 +1012,10 @@ export default function PayslipsPage() {
             .in("employee_id", employeeIdsToLoadFtl)
             .gte("missed_date", periodStartStr)
             .lte("missed_date", periodEndStr);
-          if (approvedFtlError) {
-            console.warn("Error loading approved FTL rows for payslip generation:", approvedFtlError);
-          }
+          if (approvedFtlError) throw approvedFtlError;
 
           const ftlSessionsBuilt: any[] = [];
-          if (!approvedFtlError) {
+          {
             const pairedByEmployeeDate = new Map<
               string,
               { inTime: string | null; outTime: string | null; sourceId: string }
@@ -1041,7 +1046,7 @@ export default function PayslipsPage() {
               pairedByEmployeeDate.set(mapKey, pair);
             });
 
-            const { data: approvedOtRowsForFtl } = await supabase
+            const { data: approvedOtRowsForFtl, error: approvedOtForFtlError } = await supabase
               .from("overtime_requests")
               .select(
                 "employee_id, ot_date, end_date, start_time, end_time, total_hours, status"
@@ -1050,6 +1055,8 @@ export default function PayslipsPage() {
               .gte("ot_date", periodStartStr)
               .lte("ot_date", periodEndStr)
               .in("status", ["approved", "approved_by_manager", "approved_by_hr"]);
+            if (approvedOtForFtlError) throw approvedOtForFtlError;
+            if (stale()) return;
 
             fillMissingFtlClockOutsFromApprovedOtByEmployeeDate(
               pairedByEmployeeDate,
@@ -1156,6 +1163,7 @@ export default function PayslipsPage() {
             end: periodEndStr,
             lookbackDays: 7,
           });
+          if (stale()) return;
           const holidaysForPeriod: Array<{ holiday_date: string; holiday_type?: string }> =
             holidaysNormalized.map((h) => ({
               holiday_date: h.date,
@@ -1195,9 +1203,9 @@ export default function PayslipsPage() {
           // Log each OT request and whether it falls 10PM–6AM Philippine (for ND check)
           const otRequestNDCheck: Array<{ ot_date: string; start_time: string; end_time: string; total_hours: number; ndHours: number; overlaps10pm6am: boolean }> = [];
 
-          if (otError) {
-            console.warn("Error loading OT requests:", otError);
-          } else if (otRequests) {
+          if (otError) throw otError;
+          if (stale()) return;
+          if (otRequests) {
             // Group OT hours and calculate ND by date
             otRequests.forEach((ot: any) => {
                 const status = normalizeValue(ot?.status);
@@ -1366,19 +1374,12 @@ export default function PayslipsPage() {
           } as any;
 
           console.log("Generated attendance data from clock entries:", attData);
-          toast.success("Attendance data generated from time clock entries");
         } catch (genError: any) {
           console.error(
             "Error generating attendance from clock entries:",
             genError
           );
-          toast.error(
-            `Failed to generate attendance data: ${
-              genError.message || "Unknown error"
-            }`
-          );
-          setAttendance(null);
-          return;
+          throw genError;
         }
       }
 
@@ -1444,6 +1445,7 @@ export default function PayslipsPage() {
         if (checkSessions.length === 0) {
           console.log("No time entries for this period");
         }
+        if (stale()) return;
       }
 
       // Only set attendance if attData exists and has valid structure
@@ -1474,9 +1476,8 @@ export default function PayslipsPage() {
           .lte("effectivity_date", periodEndStr)
           .gt("current_balance", 0);
 
-        if (loansError) {
-          console.warn("Error loading loans:", loansError);
-        }
+        if (loansError) throw loansError;
+        if (stale()) return;
 
         // Calculate loan deductions based on cutoff and effectivity date
         let companyLoanAmount = 0;
@@ -1593,6 +1594,7 @@ export default function PayslipsPage() {
         });
       } catch (loansError: any) {
         console.error("Error processing loans:", loansError);
+        throw loansError;
       }
 
       // Load time clock entries for this period to get actual clock in/out times
@@ -1629,6 +1631,7 @@ export default function PayslipsPage() {
             fetchSessionsForEmployee(supabase, selectedEmployeeId, periodStartDateWide.toISOString(), periodEndDateWide.toISOString(), getDateInManila),
             fetchProjectTimeSessionsForEmployee(supabase, selectedEmployeeId, periodStartDateWide.toISOString(), periodEndDateWide.toISOString(), getDateInManila),
           ]);
+          if (stale()) return;
           const clockData = [...(mainSessions || []), ...(projectSessions || [])];
 
           const filteredByDate = clockData.filter((entry: any) => {
@@ -1643,11 +1646,12 @@ export default function PayslipsPage() {
         }
       } catch (clockErr) {
         console.error("Exception loading clock entries:", clockErr);
-        setClockEntries([]);
+        throw clockErr;
       }
 
       try {
-        // Load active deduction profile for this employee from employee_deductions
+        // The live table has no is_active column and cutoff_allowances does not exist, so both loads always fail and count as zero.
+        // Do not stop on these errors until the Deductions and Allowances pages are rebuilt: no payslip would open.
         const { data: dedRow, error: dedError } = await supabase
           .from("employee_deductions")
           .select(
@@ -1656,6 +1660,7 @@ export default function PayslipsPage() {
           .eq("employee_id", selectedEmployeeId)
           .eq("is_active", true)
           .maybeSingle();
+        if (stale()) return;
 
         if (dedError) {
           console.error("Error loading employee_deductions:", dedError);
@@ -1742,13 +1747,12 @@ export default function PayslipsPage() {
       }
     } catch (error) {
       console.error("Error loading data:", error);
-      toast.error("Failed to load attendance/deductions");
-      payslipEditBaselineRef.current = null;
-      setPayslipBaselineTick((n) => n + 1);
+      throw error;
     }
   }
 
-  function changePeriod(direction: "prev" | "next") {
+  async function changePeriod(direction: "prev" | "next") {
+    if (!(await confirmLeave())) return;
     setPeriodStart((prev) => {
       const d = new Date(prev);
       d.setDate(d.getDate() + (direction === "prev" ? -7 : 7));
@@ -1908,6 +1912,10 @@ export default function PayslipsPage() {
   async function generatePayslip() {
     if (!selectedEmployee || !attendance) {
       toast.error("Missing attendance data");
+      return;
+    }
+    if (!payrollRunId) {
+      toast.error("Create this cutoff in Payroll first, then save the payslip.");
       return;
     }
 
@@ -2253,25 +2261,14 @@ export default function PayslipsPage() {
       // inserting a duplicate (unique: payroll_run_id + employee_id).
       let existing: any = null;
       let checkError: any = null;
-      if (payrollRunId) {
-        const byRun = await supabase
-          .from("payslips")
-          .select("id, payslip_number, adjustment_amount, adjustment_reason")
-          .eq("payroll_run_id", payrollRunId)
-          .eq("employee_id", selectedEmployee.id)
-          .order("created_at", { ascending: false })
-          .limit(1);
-        existing = Array.isArray(byRun.data) ? byRun.data[0] : null;
-        checkError = byRun.error;
-      } else {
-        const byNumber = await supabase
-          .from("payslips")
-          .select("id, payslip_number, adjustment_amount, adjustment_reason")
-          .eq("payslip_number", payslipNumber)
-          .maybeSingle();
-        existing = byNumber.data;
-        checkError = byNumber.error;
-      }
+      const byRun = await supabase
+        .from("payslips")
+        .select("id, payslip_number, adjustment_amount, adjustment_reason")
+        .eq("payroll_run_id", payrollRunId)
+        .eq("employee_id", selectedEmployee.id)
+        .limit(1);
+      existing = Array.isArray(byRun.data) ? byRun.data[0] : null;
+      checkError = byRun.error;
 
       if (
         checkError &&
@@ -2870,7 +2867,7 @@ export default function PayslipsPage() {
 
   const payslipHasLocalEdits = useMemo(() => {
     const b = payslipEditBaselineRef.current;
-    if (!savedPayslip || !b?.payslipId) return false;
+    if (!b) return false;
     return (
       fingerprintAdjustmentRows(adjustmentRows) !== b.adjFp ||
       fingerprintOtherDeductionRows(otherDeductionRows) !== b.otherFp ||
@@ -2896,11 +2893,12 @@ export default function PayslipsPage() {
   }, [attendance, payslipAttendanceDays, finalGrossPay]);
 
   const isSavedPayslip = savedPayslip !== null;
-  const isRunFinalized = payrollRunId ? payrollRunStatus === "finalized" : false;
-  const isLocked = isSavedPayslip && !(payrollRunId && !isRunFinalized);
+  const isLocked = isRunLocked(payrollRunStatus);
+  const formReady = loadedFor === selectionKey && !payslipLoadFailed;
+  const confirmLeave = useUnsavedGuard(formReady && !isLocked && payslipHasLocalEdits, "payslip edits");
 
-  // Summary always follows live earnings (matches breakdown). DB gross is reference only when stale.
-  const displayGrossPay = finalGrossPay;
+  // A locked payslip shows what was saved and paid; an open one follows the live hours.
+  const displayGrossPay = isLocked && savedPayslip ? Number(savedPayslip.gross_pay) : finalGrossPay;
   const displayTotalDed =
     isLocked && savedPayslip ? Number(savedPayslip.total_deductions) : totalDed;
   const displayAllowance =
@@ -2913,7 +2911,7 @@ export default function PayslipsPage() {
     }
     return null;
   }, [isLocked, savedPayslip]);
-  const displayNetPay = computePayslipNetPay({
+  const displayNetPay = isLocked && savedPayslip ? Number(savedPayslip.net_pay) : computePayslipNetPay({
     grossPay: earningsBaseForPeriod,
     adjustmentAmount: adjustment,
     totalDeductions: displayTotalDed,
@@ -3050,7 +3048,9 @@ export default function PayslipsPage() {
                       last_name: e.last_name,
                     }))}
                     value={selectedEmployeeId}
-                    onValueChange={setSelectedEmployeeId}
+                    onValueChange={async (id) => {
+                      if (id !== selectedEmployeeId && (await confirmLeave())) setSelectedEmployeeId(id);
+                    }}
                     showAllOption={false}
                     placeholder="Search by name or employee ID..."
                     triggerClassName="h-10 w-full min-w-0 sm:h-8 sm:w-[200px]"
@@ -3067,8 +3067,33 @@ export default function PayslipsPage() {
             </div>
           </CardSection>
 
+          {selectedEmployee && payslipLoadFailed ? (
+            <CardSection>
+              <LoadError what="this payslip" onRetry={() => loadAttendanceAndDeductions()} />
+            </CardSection>
+          ) : selectedEmployee && !formReady ? (
+            <CardSection>
+              <p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading {selectedEmployee.full_name}&apos;s payslip…</p>
+            </CardSection>
+          ) : null}
+          {selectedEmployee && formReady && isLocked && (
+            <p role="status" className="rounded-lg border border-primary/25 bg-primary/10 px-4 py-3 text-sm text-primary">
+              {payrollRunStatus === "submitted"
+                ? "This payroll is waiting for approval, so its payslips can't be changed. The approver can return it if something needs fixing."
+                : payrollRunStatus === "cancelled"
+                ? "This payroll was cancelled, so its payslips can't be changed."
+                : "This payroll is posted, so its payslips can't be changed."}
+            </p>
+          )}
+          {selectedEmployee && formReady && !payrollRunId && (
+            <p role="status" className="rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm">
+              There is no payroll cutoff for this employee and week yet, so you can look but not save.{" "}
+              <a href="/payroll" className="font-medium underline underline-offset-4">Create the cutoff in Payroll</a> first.
+            </p>
+          )}
+
           {/* Missing Data Messages */}
-          {selectedEmployee && !attendance && (
+          {selectedEmployee && formReady && !attendance && (
             <CardSection
               title={
                 <HStack gap="2" align="center">
@@ -3097,7 +3122,7 @@ export default function PayslipsPage() {
           )}
 
           {/* Earnings and Deductions Side-by-Side */}
-          {selectedEmployee && (
+          {selectedEmployee && formReady && (
             <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3">
               {/* Detailed Earnings Breakdown - Left Side (60% width on large screens, 66% on medium) */}
               {selectedEmployee && (
@@ -3756,16 +3781,11 @@ export default function PayslipsPage() {
           )}
 
           {/* Payslip Summary - Below Both Sections (uses saved values when payslip already saved) */}
-          {selectedEmployee && attendance && (
+          {selectedEmployee && formReady && attendance && (
             <CardSection title="Payslip Summary">
-              {isSavedPayslip && !isLocked && payslipHasLocalEdits && (
+              {!isLocked && payslipHasLocalEdits && (
                 <div className="mb-2 text-xs text-foreground dark:text-warning/70 rounded border border-warning/30 bg-warning/10 dark:bg-warning/30 px-2 py-1.5">
                   You have unsaved edits. Save payslip to update the database.
-                </div>
-              )}
-              {isSavedPayslip && isLocked && (
-                <div className="mb-2 rounded border border-primary/25 bg-primary/10 px-2 py-1.5 text-xs text-primary">
-                  This payslip is finalized from the database; edits are locked.
                 </div>
               )}
               <VStack gap="2">
@@ -3838,11 +3858,10 @@ export default function PayslipsPage() {
                       {payrollRunId && (
                         <Button
                           variant="outline"
-                          onClick={() =>
-                            router.push(
-                              `/payroll?run_id=${encodeURIComponent(payrollRunId)}`
-                            )
-                          }
+                          onClick={async () => {
+                            if (await confirmLeave())
+                              router.push(`/payroll?run_id=${encodeURIComponent(payrollRunId)}`);
+                          }}
                         >
                           <Icon name="ArrowLeft" size={IconSizes.sm} />
                           Back to Payroll Run
@@ -3852,8 +3871,7 @@ export default function PayslipsPage() {
                         <Icon name="CheckCircle" size={IconSizes.sm} />
                         Payslip saved
                       </Button>
-                      {((canUpdatePayslip && !isLocked) ||
-                        (payrollRunId && !isRunFinalized)) && (
+                      {payrollRunId && !isLocked && (
                         <Button
                           onClick={() => setShowUpdatePayslipConfirm(true)}
                           disabled={generating}
@@ -3865,9 +3883,9 @@ export default function PayslipsPage() {
                       )}
                     </HStack>
                   ) : (
-                    <Button onClick={() => setShowSavePayslipConfirm(true)} disabled={generating}>
+                    <Button onClick={() => setShowSavePayslipConfirm(true)} disabled={generating || !payrollRunId || isLocked}>
                       <Icon name="FileText" size={IconSizes.sm} />
-                      Save Payslip to Database
+                      Save payslip
                     </Button>
                   )
                 )}
@@ -3875,7 +3893,7 @@ export default function PayslipsPage() {
             </CardSection>
           )}
 
-          {selectedEmployee && !attendance && (
+          {selectedEmployee && formReady && !attendance && (
             <Card>
               <CardContent className="text-center py-6">
                 <VStack gap="2" align="center">
@@ -4004,9 +4022,7 @@ export default function PayslipsPage() {
                   Are you sure you want to save the payslip for{" "}
                   <strong>{selectedEmployee?.full_name ?? "this employee"}</strong> for the cut-off period{" "}
                   <strong>{periodStart ? format(periodStart, "MMM d") : ""} – {periodEnd ? format(periodEnd, "MMM d, yyyy") : ""}</strong>?
-                  {payrollRunId
-                    ? "You can continue editing until the payroll run is finalized."
-                    : "Once saved, adjustments cannot be edited for this period."}
+                  You can keep editing until the payroll is submitted for approval.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

@@ -35,6 +35,7 @@ import { FundRequestAllList } from "@/components/fund-request/FundRequestAllList
 type FundRequestAllRequestRow = FundRequestRow & {
   projects: { name: string; code: string } | null;
   vendors?: { name?: string | null } | null;
+  employees?: { full_name?: string | null } | null;
 };
 
 type FundRequestAllRequestsProps = {
@@ -229,7 +230,7 @@ export function FundRequestAllRequests({
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              placeholder="Search by purpose or project..."
+              placeholder="Search by requester, purpose or project"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-9"
@@ -256,6 +257,7 @@ export function FundRequestAllRequests({
         </div>
         <CardContent className="p-0">
           <FundRequestAllList
+              showRequester
             rows={cutoffRows}
             loading={loading}
             searchTerm={searchTerm}

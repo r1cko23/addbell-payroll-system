@@ -98,6 +98,21 @@ function getAdminClient() {
 
 export async function GET(req: NextRequest) {
   try {
+    const documentId = req.nextUrl.searchParams.get("document_id");
+    if (documentId) {
+      const session = requirePortalEmployee();
+      if (session instanceof NextResponse) return session;
+      const { data, error } = await getAdminClient()
+        .from("leave_request_documents")
+        .select("file_base64, file_name, file_type, leave_requests!inner(employee_id)")
+        .eq("id", documentId)
+        .eq("leave_requests.employee_id", session.employeeId)
+        .maybeSingle();
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      if (!data) return NextResponse.json({ error: "File not found" }, { status: 404 });
+      const { file_base64, file_name, file_type } = data as any;
+      return NextResponse.json({ document: { file_base64, file_name, file_type } });
+    }
     const employeeId = req.nextUrl.searchParams.get("employee_id");
     const portal = requirePortalEmployee(employeeId);
     if (portal instanceof NextResponse) return portal;

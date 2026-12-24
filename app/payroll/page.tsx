@@ -25,7 +25,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { formatCurrency } from "@/utils/format";
 import {
   buildPayrollRunFormFromWeekStart,
@@ -207,6 +207,7 @@ export default function PayrollPage() {
   const [selectedRun, setSelectedRun] = useState<PayrollRun | null>(null);
   const [payslips, setPayslips] = useState<Payslip[]>([]);
   const [loadingPayslips, setLoadingPayslips] = useState(false);
+  const [payslipsFailed, setPayslipsFailed] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const openRunId = useRef<string | null>(null);
@@ -625,6 +626,7 @@ export default function PayrollPage() {
         });
     }
     setLoadingPayslips(true);
+    setPayslipsFailed(false);
     void loadPayrollValidation(run);
     try {
       const { data, error } = await supabase
@@ -637,7 +639,9 @@ export default function PayrollPage() {
       const mapped = (data || []).map((p: any) => ({ ...p, employee: p.employees }));
       setPayslips(mapped);
     } catch (error: any) {
-      toast.error(error.message || "Failed to load payslips");
+      if (openRunId.current !== run.id) return;
+      console.error("Loading payslips failed:", error);
+      setPayslipsFailed(true);
     } finally {
       if (openRunId.current === run.id) setLoadingPayslips(false);
     }
@@ -786,7 +790,7 @@ export default function PayrollPage() {
   async function cancelRun() {
     if (!selectedRun) return;
     const ok = await askConfirm({
-      title: "Cancel this cutoff?",
+      title: `Cancel the ${format(parseISO(selectedRun.cutoff_start), "MMM d")} to ${format(parseISO(selectedRun.cutoff_end), "MMM d, yyyy")} cutoff?`,
       description: `${payslips.length} payslip(s) are in it. Nobody gets paid from a cancelled cutoff, and it can't be opened again.`,
       confirmLabel: "Cancel cutoff",
       cancelLabel: "Keep it",
@@ -960,7 +964,7 @@ export default function PayrollPage() {
               </HStack>
             </VStack>
             {(selectedRun.status === "draft" || selectedRun.status === "processing") && (
-              <Button variant="destructive" onClick={cancelRun}>
+              <Button variant="destructive" onClick={cancelRun} disabled={processing}>
                 Cancel cutoff
               </Button>
             )}
@@ -1179,6 +1183,8 @@ export default function PayrollPage() {
               <div className="flex items-center justify-center py-10">
                 <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
               </div>
+            ) : payslipsFailed ? (
+              <LoadError what="this cutoff's payslips" note="The totals above are not real until they load." onRetry={() => openRunDetail(selectedRun)} />
             ) : payslips.length === 0 ? (
               <div className="text-center py-10 text-muted-foreground">
                 {selectedRun.status === "draft"

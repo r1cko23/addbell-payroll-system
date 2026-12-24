@@ -96,6 +96,8 @@ import {
   fundRequestPurposeToForm,
 } from "@/lib/fund-request-requester-edit";
 import type { FundRequestRow } from "@/types/fund-request";
+import { askConfirm } from "@/components/ui/confirm-dialog";
+import { useUnsavedGuard } from "@/lib/hooks/useUnsavedGuard";
 import {
   canPurchasingOfficerSetVatEwtOnRequesterForm,
   cleanFundRequestDetails,
@@ -157,7 +159,6 @@ function validateDetailRows(rows: DetailRow[]): string | null {
   }
 
   const invalidAmountIndex = rows.findIndex((row) => {
-    if (!row.amount.trim()) return false;
     const amount = Number(row.amount);
     return !Number.isFinite(amount) || amount <= 0;
   });
@@ -680,6 +681,9 @@ export default function NewFundRequestPage() {
     });
   };
 
+  const [touched, setTouched] = useState(false);
+  useUnsavedGuard(touched && !submitting, "fund request");
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!employeeId) {
@@ -775,6 +779,18 @@ export default function NewFundRequestPage() {
       parsedSubcontractorPoAmount = parseSubcontractorPoAmountInput(subcontractorPoAmount);
     }
 
+    const linkEmployeeId =
+      !session?.employee?.id && !linkedEmployeeId && user?.id ? selectedRequesterEmployeeId : null;
+    if (linkEmployeeId) {
+      const name = requesterEmployees.find((row) => row.id === linkEmployeeId)?.full_name || "this employee";
+      const ok = await askConfirm({
+        title: `Are you ${name}?`,
+        description: "Your sign-in will be linked to this employee record from now on. Only HR can undo it.",
+        confirmLabel: "Yes, link and submit",
+      });
+      if (!ok) return;
+    }
+
     setSubmitting(true);
     try {
       const detailsPayload = showPurchasingOfficerVatEwt
@@ -790,13 +806,19 @@ export default function NewFundRequestPage() {
         ? cleanedTaxableDetails!.total
         : totalRequested;
 
-      if (!session?.employee?.id && !linkedEmployeeId && selectedRequesterEmployeeId && user?.id) {
-        await supabase
+      if (linkEmployeeId && user?.id) {
+        const { data: linked, error: linkError } = await supabase
           .from("employees")
           .update({ user_id: user.id })
-          .eq("id", selectedRequesterEmployeeId)
-          .is("user_id", null);
-        setLinkedEmployeeId(selectedRequesterEmployeeId);
+          .eq("id", linkEmployeeId)
+          .is("user_id", null)
+          .select("id");
+        if (linkError || !linked?.length) {
+          console.error("Linking the account failed:", linkError);
+          toast.warning("Your account wasn't linked to your employee record. Ask HR to link it, or the request won't show under My requests.");
+        } else {
+          setLinkedEmployeeId(linkEmployeeId);
+        }
       }
 
       // Portal browsers cannot read employees or companies; the API fills company_id instead.
@@ -894,6 +916,7 @@ export default function NewFundRequestPage() {
         }
         setSupportingDoc(null);
         setDocError(null);
+        setTouched(false);
         router.push(`${base}/${editId}`);
         router.refresh();
         return;
@@ -970,6 +993,7 @@ export default function NewFundRequestPage() {
       const isPoSelfSubmit =
         workflow.status === "purchasing_officer_approved" &&
         workflow.purchasing_officer_approved_by === user?.id;
+      setTouched(false);
       router.push(isPoSelfSubmit ? `${base}?tab=my-requests` : base);
       router.refresh();
     } catch (err: unknown) {
@@ -1028,14 +1052,14 @@ export default function NewFundRequestPage() {
           )}
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <form onSubmit={handleSubmit} onChange={() => setTouched(true)} className="flex flex-col gap-4">
             <div className="grid w-full min-w-0 grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-6">
               {/* Left column */}
               <div className="flex min-w-0 flex-col gap-4">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <Label>Requested by</Label>
-                    {employeeId ? (
+                    {employeeId && (session?.employee?.id || linkedEmployeeId || !selectedRequesterEmployeeId) ? (
                       <div className="flex h-10 w-full items-center rounded-md border border-input bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
                         {requesterName || "Loading..."}
                       </div>

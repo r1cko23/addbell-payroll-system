@@ -177,6 +177,9 @@ export async function PATCH(req: NextRequest) {
     if (!Array.isArray(body.details) || body.details.length === 0) {
       return NextResponse.json({ error: "At least one detail item is required" }, { status: 400 });
     }
+    if (!(Number(body.total_requested_amount) > 0)) {
+      return NextResponse.json({ error: "The total amount must be above 0" }, { status: 400 });
+    }
 
     const admin = getAdminClient();
     const cookieSupabase = createServerComponentClient<Database>({ cookies });
@@ -286,6 +289,9 @@ export async function POST(req: NextRequest) {
     }
     if (!Array.isArray(body.details) || body.details.length === 0) {
       return NextResponse.json({ error: "At least one detail item is required" }, { status: 400 });
+    }
+    if (!(Number(body.total_requested_amount) > 0)) {
+      return NextResponse.json({ error: "The total amount must be above 0" }, { status: 400 });
     }
 
     const admin = getAdminClient();

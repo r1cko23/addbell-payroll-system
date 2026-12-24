@@ -4,55 +4,57 @@ Every page scored on 2026-12-23 with the Impeccable critique (10 usability check
 
 Round 2 re-score: 2026-12-24, 34 pages, by reviewers who did not write the fixes. Bugs they found in round 2 itself, and the register tax and loan edit bugs, were fixed after scoring, so "Now" is slightly low for those pages.
 
+Round 3 re-score: 2026-12-24, 28 pages, by reviewers who did not write the fixes: average 24.5 to 27.8. Bugs they found in round 3 itself were fixed after scoring. Still open from their notes: a portal form is lost at the 15-minute sign-out; form errors show only as toasts; the browser's Back button skips the unsaved-changes question; after a failed account link a fund request is still filed under the chosen employee.
+
 | Page | Route | 2026-12-23 | Now |
 |---|---|---|---|
 | deductions | `/deductions` | 13 | 13 |
-| payslip-edit | `/payslips?employee_id=…` | 15 | 15 |
+| payslip-edit | `/payslips?employee_id=…` | 15 | 26 |
 | allowances | `/allowances` | 15 | 15 |
 | audit | `/audit` | 16 | 18 |
-| time-entries | `/time-entries` | 19 | 21 |
+| time-entries | `/time-entries` | 19 | 23 |
 | bir | `/bir-reports` | 19 | 25 |
-| settings | `/settings` | 19 | 21 |
+| settings | `/settings` | 19 | 25 |
 | ftl | `/failure-to-log-approval` | 20 | 24 |
-| loans | `/loans` | 20 | 22 |
+| loans | `/loans` | 20 | 24 |
 | timesheet | `/timesheet` | 20 | 23 |
-| overtime | `/overtime-approval` | 21 | 24 |
-| employees | `/employees` | 21 | 23 |
-| employee | `/employees/[id]` | 21 | 24 |
+| overtime | `/overtime-approval` | 21 | 30 |
+| employees | `/employees` | 21 | 29 |
+| employee | `/employees/[id]` | 21 | 30 |
 | activity | `/activity` | 21 | 21 |
-| leave | `/leave-approval` | 22 | 25 |
-| fund-new | `/fund-request/new` | 22 | 22 |
-| payroll-run | `/payroll?run_id=…` | 22 | 25 |
+| leave | `/leave-approval` | 22 | 31 |
+| fund-new | `/fund-request/new` | 22 | 24 |
+| payroll-run | `/payroll?run_id=…` | 22 | 27 |
 | p-bundy | `/employee-portal/bundy` | 22 | 24 |
 | fund-requests | `/fund-request` | 23 | 23 |
-| purchase-order | `/purchase-order/[id]` | 23 | 26 |
-| p-overtime | `/employee-portal/overtime` | 23 | 25 |
-| p-timesheet | `/employee-portal/my-timesheet` | 23 | 24 |
+| purchase-order | `/purchase-order/[id]` | 23 | 32 |
+| p-overtime | `/employee-portal/overtime` | 23 | 28 |
+| p-timesheet | `/employee-portal/my-timesheet` | 23 | 28 |
 | dashboard | `/dashboard?type=executive` | 23 | 23 |
-| projects | `/projects` | 23 | 23 |
+| projects | `/projects` | 23 | 26 |
 | project | `/projects/[id]` | 23 | 26 |
-| clients | `/clients` | 23 | 26 |
+| clients | `/clients` | 23 | 29 |
 | profitability | `/project-profitability` | 23 | 27 |
-| fund-all | `/fund-request?tab=all-requests` | 24 | 27 |
+| fund-all | `/fund-request?tab=all-requests` | 24 | 30 |
 | fund-request | `/fund-request/[id]` | 24 | 26 |
-| p-ftl | `/employee-portal/failure-to-log` | 24 | 26 |
+| p-ftl | `/employee-portal/failure-to-log` | 24 | 28 |
 | p-fund-new | `/employee-portal/fund-request/new` | 24 | 24 |
 | p-leave | `/employee-portal/leave-request` | 24 | 25 |
 | fund-inbox | `/fund-request?tab=inbox` | 25 | 27 |
-| p-payslips | `/employee-portal/payslips` | 25 | 26 |
+| p-payslips | `/employee-portal/payslips` | 25 | 27 |
 | workforce | `/dashboard?type=workforce` | 25 | 29 |
 | vendors | `/vendors` | 25 | 26 |
 | subcontractors | `/subcontractors` | 25 | 26 |
-| attlog-import | `/time-entries/attlog-import` | 25 | 25 |
+| attlog-import | `/time-entries/attlog-import` | 25 | 26 |
 | payroll | `/payroll` | 26 | 29 |
 | payslips | `/payslips` | 26 | 28 |
 | p-funds | `/employee-portal/fund-request` | 26 | 29 |
 | storage | `/admin/storage-monitor` | 26 | 27 |
-| reset | `/reset-password` | 26 | 26 |
-| purchase-orders | `/purchase-order` | 27 | 27 |
-| payout-runs | `/payroll/runs` | 27 | 27 |
-| debit-memos | `/payroll/debit-memos` | 27 | 27 |
-| p-project-time | `/employee-portal/project-time` | 27 | 29 |
+| reset | `/reset-password` | 26 | 32 |
+| purchase-orders | `/purchase-order` | 27 | 29 |
+| payout-runs | `/payroll/runs` | 27 | 31 |
+| debit-memos | `/payroll/debit-memos` | 27 | 28 |
+| p-project-time | `/employee-portal/project-time` | 27 | 33 |
 | p-info | `/employee-portal/info` | 28 | 28 |
 | p-home | `/employee-portal` | 29 | 29 |
 | ot-groups | `/overtime-groups` | 33 | 33 |
@@ -82,11 +84,11 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 - [x] **P0** `app/payslips/page.tsx:654` Reopening a saved payslip does not load its saved tax or typed SSS, PhilHealth and Pag-IBIG values. Tax shows blank, and pressing Update for any other change silently saves tax as 0 and resets the rest. **Fix:** When existingPayslipRow loads, set govContributionOverrides from deductions_breakdown (sss, sss_wisp, philhealth, pagibig, tax) and set the edit baseline from the same values.
 - [ ] **P1** `app/payslips/page.tsx:2363` updateLoanBalancesAndTerms runs on every save with no record of what was already taken. It fails quietly today because of the missing columns, but once loans are fixed each Update would reduce the balance again. **Fix:** Reduce balances once, when the run is approved, inside approve_payroll_run; remove the call here and at line 2433. Do this together with the loan fix.
 - [ ] **P1** `app/payslips/page.tsx:2000` The saved total and the displayed total use different rules: on the second cutoff the screen includes SSS, emergency and other loans (line 2785) but the save leaves them out. Hidden only while loans are not loaded. **Fix:** Compute deductions once in a shared function used by the preview, print and save.
-- [ ] **P1** `app/payslips/page.tsx:884` Errors from the saved-payslip and allowance queries are ignored, and loan (1475) and deduction (1658) errors go only to the console. A failed load looks like an unsaved payslip with zero deductions, ready to save. **Fix:** Throw on each error and show one message with Try again in place of the form; block Save until everything loads.
+- [ ] **P1** `app/payslips/page.tsx:884` Errors from the saved-payslip and allowance queries are ignored, and loan (1475) and deduction (1658) errors go only to the console. A failed load looks like an unsaved payslip with zero deductions, ready to save. **Fix:** Throw on each error and show one message with Try again in place of the form; block Save until everything loads. _Partly done 2026-12-24: the saved payslip, run, hours and loans now stop with Try again. Deductions and allowances still count as zero because their live tables cannot be read; see the is_active item._
 - [ ] **P1** `app/payslips/page.tsx:1655` The deductions query filters on is_active, which employee_deductions does not have, so it always fails and amounts from the Deductions page never reach a payslip. **Fix:** Filter by employee and the cutoff's period_start instead, and surface any error.
-- [ ] **P1** `app/payslips/page.tsx:647` Changing employee or week, or following Back to Payroll Run, throws away typed amounts without asking. The unsaved notice appears only for already saved payslips and only near the bottom. **Fix:** Track edits for new payslips too, ask with askConfirm before changing employee, week or page, and add a beforeunload guard.
-- [ ] **P1** `app/payslips/page.tsx:845` Two quick employee or week changes can finish out of order, filling the form with the previous person's figures under the new name. **Fix:** Keep a request counter and ignore results that are not the latest; show a loading state and disable Save meanwhile.
-- [ ] **P1** `app/payslips/page.tsx:2890` Only 'finalized' counts as locked, so a submitted run stays editable until the save is refused. A failed status load (line 414) also counts as unlocked. **Fix:** Lock for submitted, finalized and cancelled, say why at the top, and treat an unknown status as locked with Try again.
+- [x] **P1** `app/payslips/page.tsx:647` Changing employee or week, or following Back to Payroll Run, throws away typed amounts without asking. The unsaved notice appears only for already saved payslips and only near the bottom. **Fix:** Track edits for new payslips too, ask with askConfirm before changing employee, week or page, and add a beforeunload guard.
+- [x] **P1** `app/payslips/page.tsx:845` Two quick employee or week changes can finish out of order, filling the form with the previous person's figures under the new name. **Fix:** Keep a request counter and ignore results that are not the latest; show a loading state and disable Save meanwhile.
+- [x] **P1** `app/payslips/page.tsx:2890` Only 'finalized' counts as locked, so a submitted run stays editable until the save is refused. A failed status load (line 414) also counts as unlocked. **Fix:** Lock for submitted, finalized and cancelled, say why at the top, and treat an unknown status as locked with Try again.
 - [ ] **P1** `app/payslips/page.tsx:2085` Payslip numbers repeat: the number uses only 1 to 3 within a month plus the year. Live check: 397 numbered payslips share 45 numbers. Without a run, the save looks up by this number and can find another month's payslip. **Fix:** Look up by employee and period_start, and build the number from the cutoff date. Ask before renumbering old payslips.
 - [ ] **P2** `components/PayslipDetailedBreakdown.tsx:1262` Earnings rows are numbered 1 to 6, 8, 9, 11, 13, 14, 15, 10, 12, so a row looks missing. Twelve of them are usually zero. **Fix:** Remove the numbers and show zero rows only behind 'Show all'.
 - [ ] **P2** `app/payslips/page.tsx:3104` On a phone the earnings table is cut at 500px inside its own scroll area, hiding the total with no hint. **Fix:** Remove max-h and overflow-y-auto below md.
@@ -162,9 +164,9 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 
 ### settings (21/40)
 
-- [ ] **P1** `app/settings/page.tsx:153,887-935` The holiday list is never loaded, so 'Philippine Holidays 2025' always shows two empty headings and claims holidays are detected automatically. Payroll uses the holidays table. **Fix:** Load this year's and next year's rows from holidays (fetchHolidaysRange), use the real year in the title, and show an empty message. Or remove the section.
+- [x] **P1** `app/settings/page.tsx:153,887-935` The holiday list is never loaded, so 'Philippine Holidays 2025' always shows two empty headings and claims holidays are detected automatically. Payroll uses the holidays table. **Fix:** Load this year's and next year's rows from holidays (fetchHolidaysRange), use the real year in the title, and show an empty message. Or remove the section.
 - [x] **P1** `app/settings/page.tsx:729-786` Grant Salary Access takes effect on one menu click with no confirmation, next to Deactivate. A slip exposes everyone's pay. Clock access works the same way. **Fix:** Confirm with askConfirm, naming the person and what they will see, and disable the item while saving.
-- [ ] **P1** `app/settings/page.tsx:487,701-860,979-1008` The edit form exists but nothing opens it: Add User is the only button that opens the dialog. An admin cannot correct a name or change a role here. **Fix:** Add 'Edit' to the row menu and phone card: set editingUser and fill the form before opening. The email field must be read-only there, because the save ignores it.
+- [x] **P1** `app/settings/page.tsx:487,701-860,979-1008` The edit form exists but nothing opens it: Add User is the only button that opens the dialog. An admin cannot correct a name or change a role here. **Fix:** Add 'Edit' to the row menu and phone card: set editingUser and fill the form before opening. The email field must be read-only there, because the save ignores it.
 - [ ] **P1** `app/settings/page.tsx:183-188,433-475` If settings fail to load, a toast shows, then 'Loading user information...' stays for good and an admin's user sections disappear. The error shot does not show this because the profile request still worked. **Fix:** Show an inline error with Retry instead of the page body. _Partly done 2026-12-24: A failed user list shows Try again. A failed own-profile read is still ignored (line 109), leaving 'Loading user information...' and no admin sections._
 - [ ] **P2** `app/settings/page.tsx:532-559` Phones cannot grant salary or clock access, and show a large red Delete on every card. **Fix:** Use the same row menu on phones and keep Delete inside it.
 - [ ] **P2** `app/settings/page.tsx:1290-1350` Delete asks for the word 'delete' no matter who is selected, and does not suggest the safer option. **Fix:** Ask for the person's email, and add 'Deactivate instead'.
@@ -200,8 +202,8 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 - [x] **P0** `app/loans/page.tsx:712` Activate and Deactivate always fail: the update sends updated_by, which the live employee_loans table does not have. The user sees only 'Failed to update loan status'. **Fix:** Remove updated_by from the update.
 - [x] **P1** `app/loans/page.tsx:1041` A failed load shows 'No loans found', so the loan book looks empty. **Fix:** Show loansError with Try again before the empty check.
 - [ ] **P1** `app/loans/page.tsx:752` History reads audit_logs, which does not exist in the live database, so it always fails and then says 'No audit history found'. The confirmation texts at 1194 and 1611 also promise logging that does not happen. **Fix:** Add the audit table and trigger, or remove History and the logging claims. Needs the owner's choice.
-- [ ] **P1** `app/loans/page.tsx:1105` The weekly deduction is labelled 'Monthly Payment' in the table, 'Monthly' on phones (1073) and 'Monthly Payment' in payment history (1797). Anyone reading it is off by about four times. **Fix:** Label it 'Weekly deduction' in all three places. _Partly done 2026-12-24: Table and payment history say Weekly deduction; phone cards still say 'Monthly' (app/loans/page.tsx:1074)._
-- [ ] **P1** `app/loans/page.tsx:1322` Editing one amount quietly rewrites others: a change to the original balance, weekly deduction, total terms or remaining terms recalculates the current balance and overwrites the real balance owed. **Fix:** On edit, never change current_balance automatically; show the calculated figure as a suggestion with a Use button. Keep auto-fill for new loans only.
+- [x] **P1** `app/loans/page.tsx:1105` The weekly deduction is labelled 'Monthly Payment' in the table, 'Monthly' on phones (1073) and 'Monthly Payment' in payment history (1797). Anyone reading it is off by about four times. **Fix:** Label it 'Weekly deduction' in all three places.
+- [x] **P1** `app/loans/page.tsx:1322` Editing one amount quietly rewrites others: a change to the original balance, weekly deduction, total terms or remaining terms recalculates the current balance and overwrites the real balance owed. **Fix:** On edit, never change current_balance automatically; show the calculated figure as a suggestion with a Use button. Keep auto-fill for new loans only.
 - [ ] **P2** `app/loans/page.tsx:1083` Phones have no Activate or Deactivate button, and payment history opens only by tapping the type badge. **Fix:** Add both as labelled buttons on the card.
 - [ ] **P2** `app/loans/page.tsx:1170` Desktop actions are bare icons (pencil, clock, X, tick) with only a title. X reads as delete. Payment history hides behind a badge that keyboards can't reach. **Fix:** Use text labels or aria-labels, 'Deactivate' in words, and a real Payments button.
 - [ ] **P2** `app/loans/page.tsx:1243` The employee picker is a long list with no search. **Fix:** Use EmployeeSearchSelect, linked to its label.
@@ -228,7 +230,7 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 ### overtime (24/40)
 
 - [ ] **P1** `app/overtime-approval/page.tsx:1333` Reject acts at once from the card (and at line 1599 in the dialog): no confirmation, reason or undo. No reason is stored, so the employee is never told why. **Fix:** Open a reject dialog with a required reason. overtime_requests has no rejection_reason column in the sample schema, so this needs a migration; show the reason in the employee portal. _Partly done 2026-12-24: confirmation added; still no reason asked or stored_
-- [ ] **P1** `app/overtime-approval/page.tsx:1342` Approve also acts at once. **Fix:** Confirm with name, date, time and hours. _Partly done 2026-12-24: confirmation added; no start and end time, and the hours are uncredited_
+- [x] **P1** `app/overtime-approval/page.tsx:1342` Approve also acts at once. **Fix:** Confirm with name, date, time and hours.
 - [ ] **P1** `app/overtime-approval/page.tsx:1170` A failed load shows zero counts and "No overtime requests yet.". The error and empty screenshots are byte-identical, so approvers think nothing is waiting. **Fix:** Read `error` from useSessionQuery; show a role=alert "Couldn't load requests" with Try again, and hide the counts. _Partly done 2026-12-24: error message added, but the zero counts still show_
 - [x] **P1** `lib/hooks/useSessionQuery.ts:132` When the week or cutoff changes, the old rows stay under the new date label while loading, and stay for good if that load fails. **Fix:** Clear `data` when the key changes without a cached copy (or store the key with the data), so the page shows its loading or error state.
 - [x] **P1** `app/overtime-approval/page.tsx:1105` The queue only covers the selected week. Pending requests from other weeks are invisible and nothing says so. **Fix:** Show "N pending in other weeks" with a link, or add an "All pending" view that is the default for approvers.
@@ -245,7 +247,7 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 
 - [x] **P1** `app/employees/page.tsx:276-278 and :542-551` If clock sites fail to load, or Save is pressed while they are loading, the form holds an empty list and saving sends it. The API deletes the employee's assigned sites first (app/api/hr/employee-location-assignments/route.ts:163), so correcting a phone number can remove where the person may clock in. **Fix:** Track whether sites loaded; skip the sites request unless they did and were changed, and disable Save while modalClockLoading.
 - [ ] **P1** `app/employees/page.tsx:568, :851 and :971` One tap on the power icon deactivates an employee with no question and no undo. Inactive people are skipped by the default payslip generation and biometric punches. The same tap turns a terminated employee active. **Fix:** Confirm with askConfirm naming the person and the effect, and offer Undo in the toast. Do not offer one-tap activation for terminated staff. (Deactivate now asks first; still to do: turning a terminated employee active.) _Partly done 2026-12-24: Deactivate asks first. Terminated people can still be made active in one tap, and there is no Undo._
-- [ ] **P1** `components/employees/EmployeeFormSection.tsx:51 and app/employees/page.tsx:1109` Required fields in a closed section are not on the page, so the browser never checks them. A new employee can be created with a blank first and last name by filling only Work details, the one section open at the start. **Fix:** Validate first name, last name, company ID and hire date in handleSubmit, open the section with the error and focus the field. Keep closed sections mounted but hidden. _Partly done 2026-12-24: Blank names and company ID are refused, by toast only; the closed section is not opened._
+- [x] **P1** `components/employees/EmployeeFormSection.tsx:51 and app/employees/page.tsx:1109` Required fields in a closed section are not on the page, so the browser never checks them. A new employee can be created with a blank first and last name by filling only Work details, the one section open at the start. **Fix:** Validate first name, last name, company ID and hire date in handleSubmit, open the section with the error and focus the field. Keep closed sections mounted but hidden.
 - [ ] **P1** `app/employees/page.tsx:307 and :756` A failed load shows '0 employees' and 'No employees yet.' with the toast 'Unexpected end of JSON input'. **Fix:** Show 'Couldn't load employees' with Try again in place of the list, and never print parser errors (handle non-JSON replies in lib/session-cache.ts:101). _Partly done 2026-12-24: Inline message with Try again, but the badge still says '0 employees' and a toast adds 'Request failed (500)'._
 - [ ] **P2** `app/employees/page.tsx:648` Export prints every employee, with SSS, PhilHealth, Pag-IBIG and TIN, whatever search or status filter is on. **Fix:** Export filteredEmployees and label it 'Export 12 employees (PDF)'; mention that government numbers are included.
 - [ ] **P2** `app/employees/page.tsx:958 and :835` Edit and the power button show for everyone who can open the list, though New employee is permission-checked. People without rights meet them and fail only on saving. **Fix:** Wrap both in canUpdate('employees').
@@ -261,9 +263,9 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 
 ### employee (24/40)
 
-- [ ] **P1** `app/employees/[id]/page.tsx:1218-1233 and :348` 'Reset to Company ID No.' is the main button and changes the employee's password on one click, with no question and no way back. **Fix:** Confirm with 'Reset Juan's password to their company ID? Their current password stops working', and make it an outline button. _Partly done 2026-12-24: Asks first; still the filled main button, and the question does not name the person._
-- [ ] **P1** `app/employees/[id]/page.tsx:464 and :430` Cancel throws away edits across four tabs at once, and Back, the top menu or closing the tab lose them silently. **Fix:** Ask 'Discard changes?' when editForm differs from the employee, and warn on leaving while editing.
-- [ ] **P1** `app/employees/[id]/page.tsx:201-206` Fields marked * are not checked. First or last name can be emptied and saved as blank. **Fix:** Validate the names (and hire date) before saving, switch to the tab with the error and show the message under the field. _Partly done 2026-12-24: Blank names are refused, by toast only; it does not switch to the tab or mark the field._
+- [x] **P1** `app/employees/[id]/page.tsx:1218-1233 and :348` 'Reset to Company ID No.' is the main button and changes the employee's password on one click, with no question and no way back. **Fix:** Confirm with 'Reset Juan's password to their company ID? Their current password stops working', and make it an outline button.
+- [x] **P1** `app/employees/[id]/page.tsx:464 and :430` Cancel throws away edits across four tabs at once, and Back, the top menu or closing the tab lose them silently. **Fix:** Ask 'Discard changes?' when editForm differs from the employee, and warn on leaving while editing.
+- [x] **P1** `app/employees/[id]/page.tsx:201-206` Fields marked * are not checked. First or last name can be emptied and saved as blank. **Fix:** Validate the names (and hire date) before saving, switch to the tab with the error and show the message under the field.
 - [x] **P1** `app/employees/[id]/page.tsx:185-191 and :399` A failed load says 'Employee not found.' Failed attendance or project loads say 'No attendance records' and 'No project assignments'. No retry. **Fix:** Keep an error for each query and show 'Couldn't load…' with Try again; use 'not found' only for a missing row.
 - [x] **P1** `app/employees/[id]/page.tsx:985 and :1033` Project links use the project code, but /projects/[id] looks the project up by its id, so every link here ends at 'Project not found'. **Fix:** Select the project's id at :175 and link to /projects/${id}.
 - [ ] **P2** `app/employees/[id]/page.tsx:1160 and :1101` Clock access has its own Save button separate from the page's Edit/Save. Leaving the tab drops ticked sites with no 'unsaved' notice, and Reload discards them. **Fix:** Show 'Unsaved changes' beside Save access, disable it when nothing changed and guard Reload.
@@ -288,7 +290,7 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 - [x] **P1** `lib/hooks/useSessionQuery.ts:132` When the week or cutoff changes, the old rows stay under the new date label while loading, and stay for good if that load fails. **Fix:** Clear `data` when the key changes without a cached copy (or store the key with the data), so the page shows its loading or error state.
 - [x] **P1** `app/leave-approval/page.tsx:1030` The queue only covers the selected week. Pending requests from other weeks are invisible and nothing says so. **Fix:** Show "N pending in other weeks" with a link, or add an "All pending" view that is the default for approvers.
 - [x] **P1** `app/leave-approval/page.tsx:1391` The insufficient leave credit warning appears only in the dialog, so a card approval can overdraw credits unseen. **Fix:** Show the warning and remaining credits on the card and in the confirmation.
-- [ ] **P1** `app/leave-approval/page.tsx:1181` Dates are cut after three and the dialog shows only a range, so separate dates in a longer request can never be seen. **Fix:** List every selected date in the dialog. _Partly done 2026-12-24: card and confirmation list every date; the dialog still shows only a range_
+- [x] **P1** `app/leave-approval/page.tsx:1181` Dates are cut after three and the dialog shows only a range, so separate dates in a longer request can never be seen. **Fix:** List every selected date in the dialog.
 - [ ] **P2** `app/leave-approval/page.tsx:201` "Approved by manager" is the same solid green as final approval, though HR must still act. **Fix:** Use a pending style and "Waiting for HR".
 - [ ] **P2** `app/leave-approval/page.tsx:444` If employee groups fail to load, the queue can appear empty with no message. **Fix:** Show the load error with Try again. _Partly done 2026-12-24: a banner with Try again shows, but it only mentions other weeks and the list can still say there are no requests_
 - [ ] **P2** `app/leave-approval/page.tsx:1447` Supporting documents show only for SIL and only inside the dialog. **Fix:** Show documents for every leave type and a count on the card.
@@ -301,8 +303,8 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 
 ### fund-new (22/40)
 
-- [ ] **P1** `app/fund-request/new/page.tsx:793` Submitting permanently links the signed-in account to the chosen employee. The hint does not say so, a wrong pick cannot be undone here, and a failed link is ignored. **Fix:** Confirm "Link your account to <name>?" as its own step and check the result, or leave linking to HR.
-- [ ] **P1** `app/fund-request/new/page.tsx:1008` Back or refresh discards the whole form without warning. **Fix:** Warn on unsaved changes, or keep a local draft; add Cancel.
+- [x] **P1** `app/fund-request/new/page.tsx:793` Submitting permanently links the signed-in account to the chosen employee. The hint does not say so, a wrong pick cannot be undone here, and a failed link is ignored. **Fix:** Confirm "Link your account to <name>?" as its own step and check the result, or leave linking to HR.
+- [x] **P1** `app/fund-request/new/page.tsx:1008` Back or refresh discards the whole form without warning. **Fix:** Warn on unsaved changes, or keep a local draft; add Cancel.
 - [ ] **P1** `app/fund-request/new/page.tsx:683` Missing fields are reported one toast at a time, not at the field. **Fix:** Show all errors beside their fields and focus the first.
 - [ ] **P2** `app/fund-request/new/page.tsx:161` A blank amount passes and is saved as 0 (line 787), so a ₱0 request can be filed. **Fix:** Require an amount above 0 for each item. _Partly done 2026-12-24: A typed 0 is refused, but a blank amount still passes (line 160) and is saved as 0 (line 786)._
 - [ ] **P2** `components/fund-request/FundRequestProjectDetailsFields.tsx:99` P.O. number, title, location and amount are retyped by hand, so typos reach approvers and no project is linked. **Fix:** Reuse PoMasterlistJobPicker to fill them, keeping typing as a fallback.
@@ -314,7 +316,7 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 
 ### payroll-run (25/40)
 
-- [ ] **P1** `app/payroll/page.tsx:929` Cancel cutoff cancels at once with no confirmation. The database makes cancelled final and the list hides cancelled runs, so one wrong click loses the run. **Fix:** In cancelRun (line 760) use askConfirm destructive: name the cutoff and payslip count and say it can't be undone. Disable while processing. _Partly done 2026-12-24: Asks first, but does not name the cutoff and the button stays usable while a rebuild runs._
+- [x] **P1** `app/payroll/page.tsx:929` Cancel cutoff cancels at once with no confirmation. The database makes cancelled final and the list hides cancelled runs, so one wrong click loses the run. **Fix:** In cancelRun (line 760) use askConfirm destructive: name the cutoff and payslip count and say it can't be undone. Disable while processing.
 - [ ] **P1** `app/payroll/page.tsx:591` openRunDetail keeps the previous run's payslips while loading and after a failed load. The new run can show another week's employees and totals, and the Submit and Approve confirmations quote those numbers (lines 707 and 729). **Fix:** setPayslips([]) and setPayrollValidation(null) at the start, keep a payslipsError, show it with Try again, and disable Submit and Approve until payslips load. _Partly done 2026-12-24: Old run's payslips are cleared. A failed load still ends as a toast plus 'No payslips found for this run', and Approve stays enabled quoting 0 payslips and net 0._
 - [x] **P1** `lib/payroll/addbell-cutoff-hub.ts:120` If the checks fail or are still loading, rows are empty and the checklist shows green ticks: 'Everyone in scope has a rate', 'Everyone punched this week', 'No pending requests'. **Fix:** Pass a checksLoaded flag from page.tsx:217; when false make these checks 'pending' with 'Checking…' or 'Checks did not load'.
 - [x] **P1** `app/payroll/page.tsx:360` Opened with ?run_id= (the Back to Payroll Run link from a payslip), Back to cutoffs sets selectedRun to null and this effect opens the run again. The user cannot reach the list. **Fix:** Make Back call router.replace('/payroll') and have the effect follow the query only when it changes.
@@ -361,8 +363,8 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 
 - [ ] **P1** `components/PurchaseOrderPrint.tsx:182` Every copy says "P.O. Approved", even a draft, and drafts can be printed ([id]/page.tsx:152). A vendor could receive an unapproved PO that reads as approved. **Fix:** Pass the real status: "Draft, not approved" with a watermark until approved. _Partly done 2026-12-24: The printed status is now real, but in 8px grey text with no watermark, and drafts still print._
 - [ ] **P1** `app/purchase-order/[id]/page.tsx:170` Cancel PO acts at once beside Approve. Cancelled orders lose every action, so there is no way back on screen. **Fix:** Confirm with PO number, vendor and amount; move it to a menu away from Approve. _Partly done 2026-12-24: Asks first, but without vendor or amount, and still sits beside Approve._
-- [ ] **P1** `app/purchase-order/[id]/page.tsx:164` Approve and Post to costs (167) act at once with no confirmation. **Fix:** Confirm with vendor and total; say what posting changes. _Partly done 2026-12-24: Asks first and says what posting does, but without vendor or total._
-- [ ] **P1** `app/purchase-order/[id]/page.tsx:187` On a phone the A4 preview is cut off: amounts, total and signatory are hidden with no scroll cue, so it can be approved without seeing the total. **Fix:** Show a summary (vendor, project, total) above the preview and scale the sheet to fit.
+- [x] **P1** `app/purchase-order/[id]/page.tsx:164` Approve and Post to costs (167) act at once with no confirmation. **Fix:** Confirm with vendor and total; say what posting changes.
+- [x] **P1** `app/purchase-order/[id]/page.tsx:187` On a phone the A4 preview is cut off: amounts, total and signatory are hidden with no scroll cue, so it can be approved without seeing the total. **Fix:** Show a summary (vendor, project, total) above the preview and scale the sheet to fit.
 - [ ] **P2** `app/purchase-order/[id]/page.tsx:81` The status update does not check the current status or version, so an order edited or cancelled by someone else is overwritten. **Fix:** Filter the update on the status and version shown; if no row returns, say it changed and reload.
 - [ ] **P2** `app/purchase-order/[id]/page.tsx:142` The heading has only the number; vendor and total are only in the document. **Fix:** Add vendor, project and total under the number.
 - [ ] **P3** `app/purchase-order/[id]/page.tsx:106` The loading state is one small grey bar with no text. **Fix:** Use a page-shaped skeleton with role=status.
@@ -373,7 +375,7 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 
 - [x] **P1** `app/employee-portal/overtime/page.tsx:854` When requests fail to load the page says "No OT requests. No filings for Dec 23 - Dec 29"; the only error is a 4-second toast. **Fix:** If otLoadError, show "Could not load your OT requests" with a Try again button.
 - [x] **P1** `app/employee-portal/overtime/page.tsx:424` Submit has no try/catch: with no signal, or an unreadable file, "Submitting..." never clears and no error is shown. **Fix:** Wrap from fileToBase64 to refresh in try/catch/finally; keep the form.
-- [ ] **P1** `app/employee-portal/overtime/page.tsx:992` A pending OT request filed with the wrong time cannot be cancelled or edited; only its file can be replaced. **Fix:** Add "Cancel request" with a confirmation, as on Failure to log (needs an API action).
+- [x] **P1** `app/employee-portal/overtime/page.tsx:992` A pending OT request filed with the wrong time cannot be cancelled or edited; only its file can be replaced. **Fix:** Add "Cancel request" with a confirmation, as on Failure to log (needs an API action).
 - [ ] **P2** `app/employee-portal/overtime/page.tsx:939` A rejected request shows no reason or next step, unlike leave and failure to log. **Fix:** Return the rejection reason from the API and show it; if none is stored, say "Ask your approver".
 - [ ] **P2** `app/employee-portal/overtime/page.tsx:993` Every pending request carries a large "Replace supporting document" box, even when no file was attached. **Fix:** Show a small "Add file" or "Replace file" button that opens the box.
 - [ ] **P2** `app/employee-portal/overtime/page.tsx:728` The attachment only accepts PDF/DOC/DOCX. A worker on a phone holds a photo of a clinic slip or receipt, and cannot attach it. **Fix:** Accept image/jpeg and image/png too, in the input, isAllowedFile and the API check, and change the label in lib/employee-portal-request-copy.ts:6 to "Photo or document".
@@ -388,8 +390,8 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 
 ### p-timesheet (24/40)
 
-- [ ] **P1** `app/employee-portal/my-timesheet/page.tsx:163` When the timesheet fails to load the page says "No attendance recorded for this week yet." and suggests filing a Failure to log. Employees may file for days that are fine. **Fix:** If error, show "Could not load your timesheet" with Try again, and hide the filing hint. _Partly done 2026-12-24: Error and Try again added, but "Hours look wrong or missing? File a Failure to log" still shows under it (line 282)._
-- [ ] **P1** `components/EmployeePortalSidebar.tsx:39` Nothing in the app links here: not Home, the sidebar, the More menu or Bundy. No menu item lights up on the page. **Fix:** Add it to the sidebar, Home and EMPLOYEE_PORTAL_MORE_PATHS, or merge it into Bundy and delete the page.
+- [x] **P1** `app/employee-portal/my-timesheet/page.tsx:163` When the timesheet fails to load the page says "No attendance recorded for this week yet." and suggests filing a Failure to log. Employees may file for days that are fine. **Fix:** If error, show "Could not load your timesheet" with Try again, and hide the filing hint.
+- [ ] **P1** `components/EmployeePortalSidebar.tsx:39` Nothing in the app links here: not Home, the sidebar, the More menu or Bundy. No menu item lights up on the page. **Fix:** Add it to the sidebar, Home and EMPLOYEE_PORTAL_MORE_PATHS, or merge it into Bundy and delete the page. _Partly done 2026-12-24: left out of the menu on purpose: before HR saves a week the page leaves out approved OT, night differential and leave. Fix that first, then link it._
 - [ ] **P2** `app/employee-portal/my-timesheet/page.tsx:102` The toast shows the raw server text ("Sample server error", "Employee not found"). **Fix:** Use plain wording and log the raw text.
 - [ ] **P2** `app/employee-portal/my-timesheet/page.tsx:112` "Live preview - from punches", "Draft", "Reg" and "ND" are payroll terms. **Fix:** Use "Not final yet", "Final", "Regular hours" and "Night hours".
 - [ ] **P2** `app/employee-portal/my-timesheet/page.tsx:192` Days that have not happened yet show 0.00 for every figure, the same as an absence. **Fix:** Show "Upcoming" for future dates.
@@ -419,9 +421,9 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 
 ### projects (23/40)
 
-- [ ] **P1** `components/projects/PoMasterlistProjectsGrid.tsx:634-647` The cell editor closes before the save finishes. If saving fails, the typed text is gone and the old value returns with only a toast; long invoice schedules and remarks must be retyped. savingCell is never shown, so the old value also flashes back on a normal save. **Fix:** Keep the editor and draft open until the save succeeds; show 'Saving…' in the cell and put the error under the field with Retry.
-- [ ] **P1** `components/projects/PoMasterlistProjectsGrid.tsx:671-674 and lib/po-masterlist-cell-edit.ts:58` A P.O. amount that is not a number is lost silently: a new job is created with a blank amount and 'Job created', and an inline edit just reverts with no message. **Fix:** Validate the amount in both places and show 'Enter a number, e.g. 125000.50' beside the field; do not submit.
-- [ ] **P1** `components/projects/PoMasterlistProjectsGrid.tsx:901-925 and :975` Editing works only by double-click or double-tap. The only hint is a hover tooltip, so phone users never see it, and keyboard and screen-reader users cannot edit at all. **Fix:** Make editable cells focusable (Enter or F2 opens), add a visible line 'Double-click a cell to edit', and give phone cards an Edit button.
+- [x] **P1** `components/projects/PoMasterlistProjectsGrid.tsx:634-647` The cell editor closes before the save finishes. If saving fails, the typed text is gone and the old value returns with only a toast; long invoice schedules and remarks must be retyped. savingCell is never shown, so the old value also flashes back on a normal save. **Fix:** Keep the editor and draft open until the save succeeds; show 'Saving…' in the cell and put the error under the field with Retry.
+- [x] **P1** `components/projects/PoMasterlistProjectsGrid.tsx:671-674 and lib/po-masterlist-cell-edit.ts:58` A P.O. amount that is not a number is lost silently: a new job is created with a blank amount and 'Job created', and an inline edit just reverts with no message. **Fix:** Validate the amount in both places and show 'Enter a number, e.g. 125000.50' beside the field; do not submit.
+- [x] **P1** `components/projects/PoMasterlistProjectsGrid.tsx:901-925 and :975` Editing works only by double-click or double-tap. The only hint is a hover tooltip, so phone users never see it, and keyboard and screen-reader users cannot edit at all. **Fix:** Make editable cells focusable (Enter or F2 opens), add a visible line 'Double-click a cell to edit', and give phone cards an Edit button.
 - [ ] **P2** `components/projects/PoMasterlistProjectsGrid.tsx:480 and :497` Clicking anywhere else saves the half-finished value to the live book, which also syncs to Google Sheets, with no undo. **Fix:** Give the 'Saved' toast an Undo action that patches the previous value back.
 - [ ] **P2** `components/projects/PoMasterlistProjectsGrid.tsx:551-566` The API returns syncErrorCount for jobs that failed to reach Google Sheets, but no screen shows it. 'Up to date with Google Sheets' can show while some edits never arrived. **Fix:** When syncErrorCount > 0 show '3 changes have not reached Google Sheets' with a retry, and mark those rows.
 - [ ] **P2** `components/projects/PoMasterlistProjectsGrid.tsx:716 and lib/hooks/usePoMasterlistJobs.ts:103` Each letter typed in Search starts a new query with no previous data kept, so the table is replaced by 'Loading jobs…' on every keystroke. **Fix:** Debounce q by about 250 ms and keep the previous rows (placeholderData) while the new ones load.
@@ -453,7 +455,7 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 ### clients (26/40)
 
 - [x] **P1** `app/clients/page.tsx:108 and :423` A failed load shows a toast and then 'No clients yet.' (error and empty shots look the same). **Fix:** Show 'Couldn't load clients' with Try again when isError and the list is empty.
-- [ ] **P1** `app/clients/page.tsx:128-133` The suggested PO code is worked out from the loaded list. After a failed load, or while loading, New client suggests '01', a code already used by another client; no unique rule on client_code was found in the migrations folder. **Fix:** Disable New client until the list has loaded, and check for a duplicate code before saving with an inline message.
+- [x] **P1** `app/clients/page.tsx:128-133` The suggested PO code is worked out from the loaded list. After a failed load, or while loading, New client suggests '01', a code already used by another client; no unique rule on client_code was found in the migrations folder. **Fix:** Disable New client until the list has loaded, and check for a duplicate code before saving with an inline message.
 - [x] **P1** `app/clients/page.tsx:151 and :386` The form has no saving state, so a second click on Create can add the client twice. **Fix:** Add a saving flag, disable the button and show 'Saving…' as VendorFormDialog.tsx:396 does.
 - [ ] **P2** `app/clients/page.tsx:265-266` The edit form lives inside the block shown only to people who can create clients. Someone allowed to edit but not create sees Edit, clicks it and nothing happens. **Fix:** Move the Dialog outside the canCreateClients check and keep only the New client button inside.
 - [ ] **P2** `app/clients/page.tsx:267-273` The dialog trigger is the wrapper around the button. On a phone that wrapper is a full-width two-column grid, so tapping the blank space beside New client opens the form with the last values still in it. **Fix:** Remove DialogTrigger; the button already opens the dialog through handleOpenDialog.
@@ -482,7 +484,7 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 ### fund-all (27/40)
 
 - [x] **P1** `components/fund-request/FundRequestAllRequests.tsx:96` The load error is never read, so a failure shows "No fund requests filed". **Fix:** Read `error` and show Try again.
-- [ ] **P1** `components/fund-request/FundRequestAllList.tsx:150` All requests never shows who asked for the money, and search cannot find a requester. **Fix:** Add a Requester column, a line on the phone card, and include it in search.
+- [x] **P1** `components/fund-request/FundRequestAllList.tsx:150` All requests never shows who asked for the money, and search cannot find a requester. **Fix:** Add a Requester column, a line on the phone card, and include it in search.
 - [x] **P1** `lib/hooks/useSessionQuery.ts:132` When the week or cutoff changes, the old rows stay under the new date label while loading, and stay for good if that load fails. **Fix:** Clear `data` when the key changes without a cached copy (or store the key with the data), so the page shows its loading or error state.
 - [ ] **P2** `components/fund-request/FundRequestAllRequests.tsx:203` The only total is "Active requests 5" above a list of 7, with no explanation. **Fix:** Show total and active together, or label what active excludes.
 - [ ] **P2** `components/fund-request/FundRequestAllList.tsx:171` Project titles are cut at 180px although the table has spare width, with no way to read the rest. **Fix:** Let the column grow or wrap to two lines.
@@ -518,7 +520,7 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 
 ### p-fund-new (24/40)
 
-- [ ] **P1** `app/fund-request/new/page.tsx:160` A blank amount is accepted and sent as 0 (line 786), so a request for PHP 0.00 can be submitted; the API only stores the total it is given. **Fix:** Require an amount above 0 on every item here and in app/api/fund-requests/route.ts.
+- [x] **P1** `app/fund-request/new/page.tsx:160` A blank amount is accepted and sent as 0 (line 786), so a request for PHP 0.00 can be submitted; the API only stores the total it is given. **Fix:** Require an amount above 0 on every item here and in app/api/fund-requests/route.ts.
 - [ ] **P2** `components/fund-request/FundRequestProjectDetailsFields.tsx:94` The employee must type P.O. number, project title, location, P.O. amount and completion % by hand. Site staff are unlikely to know the P.O. amount, and typing errors break the link to the job. **Fix:** Make P.O. number a search over jobs and fill title, location and amount from it.
 - [ ] **P2** `app/fund-request/new/page.tsx:576` Switching Reference basis to Office-related silently erases the typed project details; changing Purpose away from subcontractor erases the subcontractor and progress (line 649). **Fix:** Keep the values and just hide them, leaving them out of the payload.
 - [ ] **P2** `app/fund-request/new/page.tsx:1008` Back, the bottom menu and the 15-minute sign-out all drop a long half-filled form without asking. **Fix:** Save a draft in sessionStorage and restore it, or confirm when the form has changes.
@@ -532,9 +534,9 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 ### p-leave (25/40)
 
 - [x] **P1** `app/employee-portal/leave-request/page.tsx:209` Holidays load for the current year only, and a failed load returns an empty list (line 222). In December, Jan 1 is selectable and counted as a leave day, and the API stores the total it is sent (route.ts:231), so credits can be overcharged. **Fix:** Load through the end of next year, block submit with "Could not load holidays, try again" on failure, and recount total_days on the server.
-- [ ] **P1** `app/employee-portal/leave-request/page.tsx:1212` A pending leave request cannot be cancelled, though Failure to log has a cancel button and the leave API already supports it (route.ts:311). **Fix:** Add "Cancel request" with a confirmation for the statuses the API allows.
+- [x] **P1** `app/employee-portal/leave-request/page.tsx:1212` A pending leave request cannot be cancelled, though Failure to log has a cancel button and the leave API already supports it (route.ts:311). **Fix:** Add "Cancel request" with a confirmation for the statuses the API allows.
 - [x] **P1** `app/employee-portal/leave-request/page.tsx:544` Submit has no try/catch: with no signal "Submitting..." never clears and no error is shown. **Fix:** Wrap in try/catch/finally and say the request was not sent; keep the form.
-- [ ] **P1** `app/employee-portal/leave-request/page.tsx:599` Opening an attached file reads leave_request_documents from the browser, but portal users have no database login and the table policy requires one, so it should always end in "Unable to fetch document". Read from the policy, not tried live. **Fix:** Serve the file from a portal API route that checks requirePortalEmployee.
+- [x] **P1** `app/employee-portal/leave-request/page.tsx:599` Opening an attached file reads leave_request_documents from the browser, but portal users have no database login and the table policy requires one, so it should always end in "Unable to fetch document". Read from the policy, not tried live. **Fix:** Serve the file from a portal API route that checks requirePortalEmployee.
 - [ ] **P2** `app/employee-portal/leave-request/page.tsx:858` Days that break the 3-day rule can be picked; the refusal comes only after the whole form is filled. **Fix:** Pass minDate = today + 3 for Regular SIL, Vacation and Others, and today only for Emergency and Sick.
 - [ ] **P2** `app/employee-portal/leave-request/page.tsx:693` When requests fail to load the counts still show 0 pending and 0 approved above the error. **Fix:** Show a dash in the counts when requestsFetchError is set.
 - [x] **P2** `app/employee-portal/leave-request/page.tsx:565` A refused request says only "Failed to submit leave request"; the API reason is hidden. **Fix:** Show createPayload.error.
@@ -563,7 +565,7 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 ### p-payslips (26/40)
 
 - [x] **P1** `app/employee-portal/payslips/page.tsx:308` When payslips fail to load the page says "No payslips found. Payslips will appear here once available"; the only error is a 4-second toast. **Fix:** If payslipsError, show "Could not load your payslips" with Try again calling refreshPayslips({ force: true }).
-- [ ] **P1** `app/api/employee-portal/payslips/route.ts:75` Gross pay shown is the higher of the saved gross and a fresh recount from punches, but deductions and net pay are the saved ones. When they differ, gross minus deductions does not equal net on the card. **Fix:** Show the saved gross for approved and paid payslips; do not mix recounted and saved amounts.
+- [x] **P1** `app/api/employee-portal/payslips/route.ts:75` Gross pay shown is the higher of the saved gross and a fresh recount from punches, but deductions and net pay are the saved ones. When they differ, gross minus deductions does not equal net on the card. **Fix:** Show the saved gross for approved and paid payslips; do not mix recounted and saved amounts.
 - [ ] **P1** `app/employee-portal/payslips/page.tsx:362` Unfinished payslips are listed as "DRAFT" with full amounts and a download button, and nothing says the amounts can still change. **Fix:** Ask payroll whether staff should see drafts. If not, filter them in the API; if yes, label "Not final, may still change" and hide download.
 - [ ] **P2** `app/employee-portal/payslips/page.tsx:399` Net pay, the figure people open this page for, is 11px on phones under gross and deductions of the same size. **Fix:** Make net pay the largest text on the card and put gross and deductions on one line beneath.
 - [ ] **P2** `app/employee-portal/payslips/page.tsx:530` If the profile fails to load, the dialog stays on "Loading pay rates... refresh the page if this message persists" with no button. **Fix:** Read the profile error and show "Could not load your payslip" with Try again and Close.
@@ -608,8 +610,8 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 
 ### attlog-import (25/40)
 
-- [ ] **P1** `app/api/hr/biometric-attlog-import/route.ts (existing punch check)` The duplicate check reads existing punches without paging. This project's selects stop at 1,000 rows, so re-importing a large file can insert punches again even though the page promises to skip exact duplicates. **Fix:** Page through existing punches with .range(), or add a unique index on employee, time and type for biometric punches and insert with ignoreDuplicates.
-- [ ] **P1** `app/time-entries/attlog-import/page.tsx:584-675` The preview shows only PINs. Unknown or inactive employees are found only after punches are saved, and the import cannot be undone. **Fix:** Match PINs before import, show names in the preview, list unmatched PINs first, and confirm with counts and the date range.
+- [x] **P1** `app/api/hr/biometric-attlog-import/route.ts (existing punch check)` The duplicate check reads existing punches without paging. This project's selects stop at 1,000 rows, so re-importing a large file can insert punches again even though the page promises to skip exact duplicates. **Fix:** Page through existing punches with .range(), or add a unique index on employee, time and type for biometric punches and insert with ignoreDuplicates.
+- [x] **P1** `app/time-entries/attlog-import/page.tsx:584-675` The preview shows only PINs. Unknown or inactive employees are found only after punches are saved, and the import cannot be undone. **Fix:** Match PINs before import, show names in the preview, list unmatched PINs first, and confirm with counts and the date range.
 - [ ] **P2** `app/time-entries/attlog-import/page.tsx:353-364,371-374,509-513,540,663` Text is written for a developer: backticks, `employee_code`, `time_entries`, 'normalized punches', 'the sample format you provided'. **Fix:** Rewrite plainly: 'Export AttLog (not AttReport) from the LX50. The PIN must match the employee code in the employee record.'
 - [ ] **P2** `app/time-entries/attlog-import/page.tsx:297-299` If no PIN matches, the toast still says 'AttLog import finished' with 0 inserted. **Fix:** Show a warning, 'No punches were imported', and point to the unmatched list.
 - [ ] **P2** `app/time-entries/attlog-import/page.tsx:172-173,637-658` Only the first 20 rows and first 20 errors show, with no note that there are more. **Fix:** Say 'Showing 20 of N' and add Show all.
@@ -664,8 +666,8 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 
 ### reset (26/40)
 
-- [ ] **P1** `app/reset-password/page.tsx:74-99,147,154` The effect runs again when sessionAttempted changes, so a ?code= link is exchanged twice. Codes work once, so the second try can fail, show an error and disable the button on a valid link. Read from source, not reproduced. **Fix:** Exchange the code once: guard with a ref, or drop sessionAttempted from the dependencies.
-- [ ] **P1** `app/reset-password/page.tsx:266-278,282-292` An expired link says to request a new one, but there is no button for it. The dead form stays on screen. **Fix:** Replace the form with 'This link has expired', an email box and 'Send new link' using /api/auth/reset-request.
+- [x] **P1** `app/reset-password/page.tsx:74-99,147,154` The effect runs again when sessionAttempted changes, so a ?code= link is exchanged twice. Codes work once, so the second try can fail, show an error and disable the button on a valid link. Read from source, not reproduced. **Fix:** Exchange the code once: guard with a ref, or drop sessionAttempted from the dependencies.
+- [x] **P1** `app/reset-password/page.tsx:266-278,282-292` An expired link says to request a new one, but there is no button for it. The dead form stays on screen. **Fix:** Replace the form with 'This link has expired', an email box and 'Send new link' using /api/auth/reset-request.
 - [ ] **P2** `app/reset-password/page.tsx:63-67` Any signed-in session enables the form without a reset link (the shot shows this), so whoever is at an unlocked computer can set a new password. The account is not named. **Fix:** Require a recovery event or code; send signed-in users to the normal change-password screen. Show the account email.
 - [ ] **P2** `app/reset-password/page.tsx:177-179` Spaces at the start or end are removed without notice, so the password typed may not be the one saved. **Fix:** Do not trim; or reject such spaces with a message.
 - [ ] **P2** `app/reset-password/page.tsx:159-172` Mismatch and length errors appear only as toasts. **Fix:** Show them under the fields with aria-invalid and aria-describedby.
@@ -676,8 +678,8 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 
 ### purchase-orders (27/40)
 
-- [ ] **P1** `app/purchase-order/page.tsx:710` Back or refresh while creating or editing loses every line item without warning. **Fix:** Warn on unsaved changes and put the open form in the URL.
-- [ ] **P1** `app/purchase-order/page.tsx:385` If a project has no catalog link, the form sends people to Projects and "then retry", losing what they typed. **Fix:** Create the link from the form, or keep the draft while they fix it.
+- [x] **P1** `app/purchase-order/page.tsx:710` Back or refresh while creating or editing loses every line item without warning. **Fix:** Warn on unsaved changes and put the open form in the URL.
+- [ ] **P1** `app/purchase-order/page.tsx:385` If a project has no catalog link, the form sends people to Projects and "then retry", losing what they typed. **Fix:** Create the link from the form, or keep the draft while they fix it. _Partly done 2026-12-24: the message is clearer and nothing typed is lost; the link still cannot be created from the form._
 - [ ] **P2** `app/purchase-order/page.tsx:358` Problems are reported one toast at a time, away from the field. **Fix:** Show them beside the fields and focus the first.
 - [ ] **P2** `app/purchase-order/page.tsx:857` Removing a line item is immediate, and the icon button has no accessible name. **Fix:** Offer Undo and add aria-label "Remove item N".
 - [ ] **P2** `app/purchase-order/page.tsx:172` If vendors or clients fail to load, the pickers just look empty. **Fix:** Show the error with Try again in the picker.
@@ -691,9 +693,9 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 
 ### payout-runs (27/40)
 
-- [ ] **P1** `app/payroll/runs/page.tsx:434` On a bonus draft, Post run stays enabled with unsaved amounts and posts the older saved ones. Only small text says to save first, and posting is final. **Fix:** Compare bonusAmounts with the saved lines; disable Post with 'Save amounts first' until they match.
-- [ ] **P1** `app/payroll/runs/page.tsx:415` Opening another run, or leaving the page, drops typed bonus amounts without asking. **Fix:** Ask with askConfirm when bonus amounts are unsaved, and add a beforeunload guard.
-- [ ] **P1** `app/payroll/runs/page.tsx:368` On a phone the Open button is outside the visible table with no sign that it scrolls sideways, so runs look unopenable. **Fix:** Use DbMobileBlock cards with a full-width Open button, as /payroll does.
+- [x] **P1** `app/payroll/runs/page.tsx:434` On a bonus draft, Post run stays enabled with unsaved amounts and posts the older saved ones. Only small text says to save first, and posting is final. **Fix:** Compare bonusAmounts with the saved lines; disable Post with 'Save amounts first' until they match.
+- [x] **P1** `app/payroll/runs/page.tsx:415` Opening another run, or leaving the page, drops typed bonus amounts without asking. **Fix:** Ask with askConfirm when bonus amounts are unsaved, and add a beforeunload guard.
+- [x] **P1** `app/payroll/runs/page.tsx:368` On a phone the Open button is outside the visible table with no sign that it scrolls sideways, so runs look unopenable. **Fix:** Use DbMobileBlock cards with a full-width Open button, as /payroll does.
 - [ ] **P2** `app/payroll/runs/page.tsx:459` If lines fail to load, 'Loading lines…' stays forever after the toast; 'Loading employees…' at line 480 does the same. **Fix:** Keep an error for each and show it with Try again.
 - [ ] **P2** `app/payroll/runs/page.tsx:260` The post and void updates do not check that a row changed. If someone else already acted, the user still sees 'run posted'. **Fix:** Add .select('id') and, when nothing returns, say 'This run was already changed' and reload.
 - [ ] **P2** `app/payroll/runs/page.tsx:427` Open shows the details below the list without moving to them, so on long lists or phones nothing seems to happen. **Fix:** Scroll to and focus the details heading after opening.
@@ -708,7 +710,7 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 - [x] **P1** `app/payroll/debit-memos/page.tsx:310` Confirm paid is final and saves on one click. The typed reference also stays in the box when another memo is opened, so it can be saved on the wrong memo. **Fix:** Clear reference when selectedId changes, and confirm with 'Mark <title> paid with reference X? This can't be undone.'
 - [x] **P1** `app/payroll/debit-memos/page.tsx:299` Make BDO file again produces another payable file for a memo that may already be uploaded, with no warning. Uploading both pays everyone twice. **Fix:** For awaiting_ref, confirm: 'A file was already made (name). Only upload the new one if the first was not uploaded.'
 - [x] **P1** `app/payroll/debit-memos/page.tsx:111` Updates do not check that a row changed. If the memo moved on, the user still sees 'Confirmed: paid.' or 'approved', and makeFile still downloads a bank file. **Fix:** Add .select('id'); when nothing returns show 'This memo was already changed', reload, return false.
-- [ ] **P1** `app/payroll/debit-memos/page.tsx:182` On a phone the total is cut off and Open is off screen, while the run name wraps into eight lines. **Fix:** Use DbMobileBlock cards showing name, status, total and a full-width Open button.
+- [x] **P1** `app/payroll/debit-memos/page.tsx:182` On a phone the total is cut off and Open is off screen, while the run name wraps into eight lines. **Fix:** Use DbMobileBlock cards showing name, status, total and a full-width Open button.
 - [ ] **P2** `app/payroll/debit-memos/page.tsx:224` Open shows the details below the list without moving to them, so on phones nothing seems to happen. **Fix:** Scroll to and focus the details heading after opening.
 - [ ] **P2** `app/payroll/debit-memos/page.tsx:175` The queue mixes finished and waiting memos with no filter, so it gets harder to find today's work. **Fix:** Add Needs action / Paid / All tabs, starting on Needs action.
 - [ ] **P2** `components/ui/badge.tsx:23` Amber text on pale amber is about 2.6 to 1 contrast, below the 4.5 to 1 needed for small text. **Fix:** Use text-foreground as the pending variant does.
@@ -718,7 +720,7 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 ### p-project-time (29/40)
 
 - [x] **P1** `app/employee-portal/project-time/page.tsx:87` When assignments fail to load the page says "No project assignments yet."; the only error is a 4-second toast. **Fix:** If assignmentsError, show "Could not load your projects" with a Try again button.
-- [ ] **P1** `app/employee-portal/project-time/page.tsx:36` The page reads project_assignments from the browser. Portal users have no database login, and migration 20261106220000 removed that access, so in production assigned projects would never appear. The migration says the table was empty there; the sample server shows a row because it does not apply the rule. **Fix:** Move the read to a portal API route that checks requirePortalEmployee.
+- [x] **P1** `app/employee-portal/project-time/page.tsx:36` The page reads project_assignments from the browser. Portal users have no database login, and migration 20261106220000 removed that access, so in production assigned projects would never appear. The migration says the table was empty there; the sample server shows a row because it does not apply the rule. **Fix:** Move the read to a portal API route that checks requirePortalEmployee.
 - [ ] **P2** `app/employee-portal/page.tsx:70` Home promises "View assigned projects and time", but this page shows no time. **Fix:** Change the Home text to "See the projects you are assigned to."
 - [ ] **P3** `app/employee-portal/project-time/page.tsx:126` The same location note and "Open time clock" button repeat on every project card. **Fix:** Show both once, above the list.
 - [ ] **P3** `app/employee-portal/project-time/page.tsx:91` The empty state does not say who assigns projects. **Fix:** Add "Your project manager or HR assigns you."
@@ -726,7 +728,7 @@ Most serious first within each page. Line numbers are from commit 812245b. P0/P1
 
 ### p-info (28/40)
 
-- [ ] **P1** `components/ProfilePictureUpload.tsx:209` Photos over 1MB are refused, although the text below says large images are compressed. Most phone camera photos are over 1MB. **Fix:** Drop the 1MB check (or raise it to about 15MB) and let compressImage run; change the text to "Large photos are made smaller automatically".
+- [x] **P1** `components/ProfilePictureUpload.tsx:209` Photos over 1MB are refused, although the text below says large images are compressed. Most phone camera photos are over 1MB. **Fix:** Drop the 1MB check (or raise it to about 15MB) and let compressImage run; change the text to "Large photos are made smaller automatically".
 - [ ] **P2** `app/employee-portal/info/page.tsx:122` When the record fails to load, the page claims to show "the information we have on file" but every ID is a dash, Status says "Active" and Date added is the login time (line 82). **Fix:** Show only an error with a Try again button calling refresh({ force: true }); never show made-up status or date.
 - [ ] **P2** `app/employee-portal/info/page.tsx:162` HMO and Assigned locations are hard-coded empty (lines 105, 113), so they always read as missing for everyone. **Fix:** Remove both rows until the API returns them.
 - [ ] **P2** `components/ProfilePictureUpload.tsx:283` Remove deletes the photo on one tap, with no confirmation or undo. **Fix:** Confirm with "Remove your photo?".

@@ -186,7 +186,6 @@ export default function LoansPage() {
   useEffect(() => {
     if (loansError) {
       console.error("Error loading loans:", loansError);
-      toast.error("Failed to load loans");
     }
   }, [loansError]);
 
@@ -266,6 +265,8 @@ export default function LoansPage() {
   }
 
   function handleLoanTypeChange(loanType: string) {
+    // An existing loan keeps its terms and amounts.
+    if (editingLoan) return setFormData({ ...formData, loan_type: loanType as any });
     const defaultTerms = calculateDefaultTerms(loanType);
     const originalBalance = parseFloat(formData.original_balance) || 0;
     const calculatedWeeklyDeduction =
@@ -1056,7 +1057,7 @@ export default function LoansPage() {
                             }
                           />
                           <DashboardMobileField label="Balance" value={formatCurrency(loan.current_balance)} />
-                          <DashboardMobileField label="Monthly" value={formatCurrency(loan.weekly_deduction_amount ?? 0)} />
+                          <DashboardMobileField label="Weekly deduction" value={formatCurrency(loan.weekly_deduction_amount ?? 0)} />
                           <DashboardMobileField
                             label="Terms"
                             value={`${(loan.total_terms ?? 0) - (loan.remaining_terms ?? 0)} / ${loan.total_terms ?? 0}`}
@@ -1296,6 +1297,7 @@ export default function LoansPage() {
                     step="0.01"
                     value={formData.original_balance}
                     onChange={(e) => {
+                      if (editingLoan) return setFormData({ ...formData, original_balance: e.target.value });
                       const newOriginalBalance =
                         parseFloat(e.target.value) || 0;
                       const totalTerms = parseInt(formData.total_terms) || 1;
@@ -1341,6 +1343,7 @@ export default function LoansPage() {
                     step="0.01"
                     value={formData.current_balance}
                     onChange={(e) => {
+                      if (editingLoan) return setFormData({ ...formData, current_balance: e.target.value });
                       const newCurrentBalance = parseFloat(e.target.value) || 0;
                       const originalBalance = parseFloat(formData.original_balance) || 0;
                       const weeklyDeduction = parseFloat(formData.weekly_deduction_amount) || 0;
@@ -1372,11 +1375,9 @@ export default function LoansPage() {
                     placeholder="0.00"
                   />
                   <Caption className="text-xs text-muted-foreground mt-1">
-                    Auto-calculates Remaining Terms when you set Current Balance
-                    <br />
-                    Or auto-calculates Current Balance when you set Remaining Terms
-                    <br />
-                    Formula: Current Balance = Original Balance - (Weekly Deduction × Weeks Paid)
+                    {editingLoan
+                      ? "What is still owed. Changing the other fields doesn't change it."
+                      : "Filled in from the balance, weekly deduction and terms. You can type over it."}
                   </Caption>
                 </div>
               </div>
@@ -1391,6 +1392,7 @@ export default function LoansPage() {
                   step="0.01"
                   value={formData.weekly_deduction_amount}
                   onChange={(e) => {
+                      if (editingLoan) return setFormData({ ...formData, weekly_deduction_amount: e.target.value });
                     const newWeeklyDeduction = parseFloat(e.target.value) || 0;
                     const originalBalance = parseFloat(formData.original_balance) || 0;
                     const totalTerms = parseInt(formData.total_terms) || 1;
@@ -1411,7 +1413,7 @@ export default function LoansPage() {
                   placeholder="0.00"
                 />
                 <Caption className="text-xs text-muted-foreground mt-1">
-                  Deducted every week (Wed–Tue cutoff). Auto-calculated from Original Balance ÷ (Total Terms × 4).
+                  The planned amount per week. Payroll does not deduct it by itself yet: type it on the payslip.
                 </Caption>
               </div>
 
@@ -1437,6 +1439,7 @@ export default function LoansPage() {
                     step="1"
                     value={formData.total_terms}
                     onChange={(e) => {
+                      if (editingLoan) return setFormData({ ...formData, total_terms: e.target.value });
                       const newTotalTerms = parseInt(e.target.value) || 1;
                       const originalBalance =
                         parseFloat(formData.original_balance) || 0;
@@ -1478,6 +1481,7 @@ export default function LoansPage() {
                       const value = e.target.value;
                       // Prevent negative values
                       if (value === "" || parseInt(value) >= 0) {
+                        if (editingLoan) return setFormData({ ...formData, remaining_terms: value });
                         const newRemainingTerms = parseInt(value) || 0;
                         const totalTerms = parseInt(formData.total_terms) || 1;
                         const originalBalance = parseFloat(formData.original_balance) || 0;

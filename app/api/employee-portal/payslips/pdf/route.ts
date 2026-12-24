@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { requirePortalEmployee } from "@/lib/portal-session";
 import { generatePayslipPdfBytes } from "@/utils/payslip-pdf";
 import { resolveEmployeePosition } from "@/lib/payslip-display";
 export { dynamic } from "@/lib/api-route-segment";
@@ -18,6 +19,9 @@ export async function GET(req: NextRequest) {
   try {
     const payslipId = req.nextUrl.searchParams.get("payslip_id");
     const employeeId = req.nextUrl.searchParams.get("employee_id");
+
+    const portal = requirePortalEmployee(employeeId);
+    if (portal instanceof NextResponse) return portal;
 
     if (!payslipId || !employeeId) {
       return NextResponse.json(

@@ -193,9 +193,9 @@ export default function DebitMemosPage() {
                   <TableRow>
                     <TableHead>Run</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead className="text-right">BDO people</TableHead>
+                    <TableHead className="hidden text-right sm:table-cell">BDO people</TableHead>
                     <TableHead className="text-right">BDO total</TableHead>
-                    <TableHead className="text-right">Paid another way</TableHead>
+                    <TableHead className="hidden text-right sm:table-cell">Paid another way</TableHead>
                     <TableHead />
                   </TableRow>
                 </TableHeader>
@@ -211,9 +211,9 @@ export default function DebitMemosPage() {
                       <TableCell>
                         <Badge variant={STATUS_BADGE[m.status]}>{DEBIT_MEMO_STATUS_LABELS[m.status]}</Badge>
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">{m.record_count}</TableCell>
+                      <TableCell className="hidden text-right tabular-nums sm:table-cell">{m.record_count}</TableCell>
                       <TableCell className="text-right tabular-nums">{formatCurrency(Number(m.total_amount))}</TableCell>
-                      <TableCell className="text-right tabular-nums">
+                      <TableCell className="hidden text-right tabular-nums sm:table-cell">
                         {m.other_count > 0 ? `${m.other_count} · ${formatCurrency(Number(m.other_amount))}` : "—"}
                       </TableCell>
                       <TableCell className="text-right">

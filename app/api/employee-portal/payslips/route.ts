@@ -59,7 +59,8 @@ export async function GET(req: NextRequest) {
         let earnings_breakdown = row.earnings_breakdown || {};
         const savedGross = Number(row.gross_pay || 0);
         let displayGross = savedGross;
-        try {
+        // Show what was saved. Only old payslips with no saved lines or gross are recounted from punches.
+        if (!savedGross || !earnings_breakdown.payroll_result) try {
           const enriched = await enrichPayslipAttendanceFromClock(admin, {
             employeeId,
             periodStart,
@@ -72,7 +73,7 @@ export async function GET(req: NextRequest) {
             attendance_data: enriched.attendance_data,
             payroll_result: enriched.payroll_result,
           };
-          displayGross = Math.max(savedGross, enriched.gross_pay);
+          if (!savedGross) displayGross = enriched.gross_pay;
         } catch {
           // Keep stored breakdown if enrichment fails
         }

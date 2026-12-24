@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPoMasterlistCellPatch } from "@/lib/po-masterlist-cell-edit";
+import { buildPoMasterlistCellPatch, poAmountError } from "@/lib/po-masterlist-cell-edit";
 
 describe("in-cell masterlist edit", () => {
   it("does not patch when the cell text is unchanged", () => {
@@ -44,5 +44,15 @@ describe("in-cell masterlist edit", () => {
     expect(
       buildPoMasterlistCellPatch("po_amount", "₱8,500,000.00", 8500000)
     ).toBeNull();
+  });
+});
+
+describe("poAmountError", () => {
+  it("refuses text that is not a number and accepts amounts and blanks", () => {
+    expect(poAmountError("abc")).toMatch(/number/);
+    expect(poAmountError("12,5x")).toMatch(/number/);
+    expect(poAmountError("₱125,000.50")).toBeNull();
+    expect(poAmountError("0")).toBeNull();
+    expect(poAmountError("  ")).toBeNull();
   });
 });

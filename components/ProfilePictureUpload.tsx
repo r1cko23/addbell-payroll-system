@@ -204,13 +204,9 @@ export function ProfilePictureUpload({
       return;
     }
 
-    // Validate file size (max 100KB - strict, but will compress if needed)
-    const maxSizeBytes = 100 * 1024;
-    if (file.size > maxSizeBytes * 10) {
-      // If file is more than 1MB, reject immediately
-      toast.error(
-        "Image is too large. Please select a smaller image (max 100KB)"
-      );
+    // Phone photos are several MB and get compressed below; this only stops files too big to open.
+    if (file.size > 20 * 1024 * 1024) {
+      toast.error("That photo is over 20 MB. Choose a smaller one.");
       return;
     }
 
@@ -297,8 +293,7 @@ export function ProfilePictureUpload({
         disabled={!isUserIdValid}
       />
       <Caption className="text-xs text-muted-foreground text-center max-w-xs">
-        Maximum file size: 100KB. Images will be automatically compressed if
-        needed.
+        JPG or PNG photo, up to 20 MB. It is made smaller for you.
       </Caption>
       {!isUserIdValid && (
         <Caption className="text-xs text-destructive text-center max-w-xs">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
@@ -36,6 +36,8 @@ import {
   type PayoutRunLine,
 } from "@/lib/payout-runs";
 import { askConfirm } from "@/components/ui/confirm-dialog";
+import { LoadError } from "@/components/ui/load-error";
+import { useUnsavedGuard } from "@/lib/hooks/useUnsavedGuard";
 import { DEBIT_MEMO_STATUS_LABELS, type DebitMemo } from "@/lib/debit-memos";
 
 const RUN_COLUMNS =
@@ -62,6 +64,7 @@ export default function PayoutRunsPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [lines, setLines] = useState<PayoutRunLine[] | null>(null);
+  const [linesFailed, setLinesFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
 
   const [kind, setKind] = useState<PayoutRunKind>("thirteenth_month");
@@ -98,16 +101,22 @@ export default function PayoutRunsPage() {
     );
   }, [supabase]);
 
+  const latestLines = useRef(0);
   const loadLines = useCallback(
     async (runId: string) => {
+      const load = ++latestLines.current;
       setLines(null);
+      setLinesFailed(false);
       const { data, error } = await supabase
         .from("payout_run_lines" as any)
         .select("employee_id, name, code, sheet, basis, daily_rate, amount, notes")
         .eq("run_id", runId)
         .order("amount", { ascending: false });
+      // Another run was opened meanwhile: its lines must not be replaced by this one's.
+      if (load !== latestLines.current) return;
       if (error) {
-        toast.error(`Couldn't load the run's lines: ${error.message}`);
+        console.error("Couldn't load the run's lines:", error);
+        setLinesFailed(true);
         return;
       }
       setLines(
@@ -149,6 +158,21 @@ export default function PayoutRunsPage() {
     }
   }, [editingBonus, lines, activeEmployees, supabase]);
 
+  // Posting uses the saved lines, so typed amounts must be saved first.
+  const bonusUnsaved = useMemo(() => {
+    if (!editingBonus || !lines) return false;
+    const saved = new Map(lines.filter((l) => l.employee_id).map((l) => [l.employee_id as string, l.amount]));
+    return (
+      Object.entries(bonusAmounts).some(([id, typed]) => (Number(typed) || 0) !== (saved.get(id) ?? 0)) ||
+      Array.from(saved).some(([id, amount]) => amount !== (Number(bonusAmounts[id]) || 0))
+    );
+  }, [editingBonus, lines, bonusAmounts]);
+  const confirmLeave = useUnsavedGuard(bonusUnsaved && busy !== "save", "bonus amounts");
+
+  async function openRun(id: string) {
+    if (id !== selectedId && (await confirmLeave())) setSelectedId(id);
+  }
+
   async function fetchEmployees(): Promise<EmployeeWithBank[]> {
     const { data, error } = await supabase.from("employees").select(EMPLOYEE_COLUMNS);
     if (error) throw new Error(`Couldn't load employees: ${error.message}`);
@@ -156,6 +180,7 @@ export default function PayoutRunsPage() {
   }
 
   async function buildDraft() {
+    if (!(await confirmLeave())) return;
     const y = Number(year);
     if (!Number.isInteger(y) || y < 2020 || y > 2100) {
       toast.error("Enter a year like 2026");
@@ -238,14 +263,15 @@ export default function PayoutRunsPage() {
       p_run_id: run.id,
       p_name: run.name,
     });
-    setBusy(null);
     if (error) {
+      setBusy(null);
       toast.error(error.message);
       return;
     }
     toast.success(`Saved: ${newLines.length} people`);
     await loadRuns();
     await loadLines(run.id);
+    setBusy(null);
   }
 
   async function setStatus(run: PayoutRun, status: "posted" | "void") {
@@ -361,7 +387,7 @@ export default function PayoutRunsPage() {
         </CardSection>
 
         <CardSection title="Runs" description="Most recent year first.">
-          {loadError && <BodySmall className="text-destructive">{loadError}</BodySmall>}
+          {loadError && <LoadError what="the runs" onRetry={loadRuns} />}
           {runs === null && !loadError && <BodySmall className="text-muted-foreground">Loading…</BodySmall>}
           {runs?.length === 0 && <BodySmall className="text-muted-foreground">No runs yet.</BodySmall>}
           {runs && runs.length > 0 && (
@@ -371,7 +397,7 @@ export default function PayoutRunsPage() {
                   <TableRow>
                     <TableHead>Run</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead className="text-right">People</TableHead>
+                    <TableHead className="hidden text-right sm:table-cell">People</TableHead>
                     <TableHead className="text-right">Total</TableHead>
                     <TableHead />
                   </TableRow>
@@ -409,10 +435,10 @@ export default function PayoutRunsPage() {
                           </>
                         )}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">{r.record_count}</TableCell>
+                      <TableCell className="hidden text-right tabular-nums sm:table-cell">{r.record_count}</TableCell>
                       <TableCell className="text-right tabular-nums">{formatCurrency(r.total_amount)}</TableCell>
                       <TableCell className="text-right">
-                        <Button size="sm" variant="outline" onClick={() => setSelectedId(r.id)}>
+                        <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => openRun(r.id)}>
                           Open
                         </Button>
                       </TableCell>
@@ -431,7 +457,7 @@ export default function PayoutRunsPage() {
           >
             <HStack gap="2" className="flex-wrap items-end">
               {canPostPayoutRun(selected) && (
-                <Button onClick={() => setStatus(selected, "posted")} disabled={busy !== null}>
+                <Button onClick={() => setStatus(selected, "posted")} disabled={busy !== null || !lines || bonusUnsaved}>
                   Post run
                 </Button>
               )}
@@ -446,6 +472,11 @@ export default function PayoutRunsPage() {
                 </Button>
               )}
             </HStack>
+            {bonusUnsaved && (
+              <p role="status" className="text-sm font-medium text-destructive">
+                Some bonus amounts aren&apos;t saved. Save amounts before you post.
+              </p>
+            )}
             {selected.status === "draft" && (
               <BodySmall className="text-muted-foreground">Posting sends the run to the debit memo queue, where the BDO file is made. There is no approval after posting.</BodySmall>
             )}
@@ -456,7 +487,11 @@ export default function PayoutRunsPage() {
               </BodySmall>
             )}
 
-            {lines === null && <BodySmall className="text-muted-foreground">Loading lines…</BodySmall>}
+            {linesFailed ? (
+              <LoadError what="this run's lines" onRetry={() => loadLines(selected.id)} />
+            ) : (
+              lines === null && <BodySmall className="text-muted-foreground">Loading lines…</BodySmall>
+            )}
             {editingBonus && lines && (
               <>
                 <HStack gap="2" className="flex-wrap items-end">

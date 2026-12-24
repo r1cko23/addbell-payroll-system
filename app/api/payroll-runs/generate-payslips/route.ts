@@ -31,7 +31,7 @@ import { fetchHolidaysRange } from "@/lib/holidays/fetchHolidays";
 import { buildStoredEarningsBreakdown } from "@/lib/payroll-earnings-breakdown";
 import { resolveEmployeePosition } from "@/lib/payslip-display";
 import { applyAllStaleBundyAutoClockOutsForEmployees } from "@/lib/bundy-auto-clock-out";
-import { TYPED_PAYSLIP_COLUMNS, keepTypedPayslipFields, wasEditedInPayslipEditor } from "@/lib/payroll/keep-typed-payslip-fields";
+import { FRESH_PAYSLIP_DEFAULTS, TYPED_PAYSLIP_COLUMNS, keepTypedPayslipFields, wasEditedInPayslipEditor } from "@/lib/payroll/keep-typed-payslip-fields";
 export { dynamic } from "@/lib/api-route-segment";
 
 type EmployeeRow = {
@@ -307,7 +307,7 @@ export async function POST(req: NextRequest) {
       approvedNdByEmployeeDate.set(employeeId, ndMap);
     });
 
-    // Keep what HR typed in the payslip editor; the delete below would lose it.
+    // Keep what HR typed in the payslip editor; the save below would overwrite it.
     const { data: oldSlips, error: oldErr } = await admin
       .from("payslips")
       .select(TYPED_PAYSLIP_COLUMNS)
@@ -600,20 +600,22 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Replace existing payslips for this run (draft regen), only now that every new one is computed:
-    // a failed load above must not leave the run empty.
-    // Important: If RLS blocks this delete, we must fail; otherwise the UI will appear to "reuse cached" rows.
+    // Save the new payslips in one statement first, then remove the ones no longer built. If saving
+    // fails, the old payslips and everything typed in them are still there.
+    // Defaults are spelled out: an update keeps the old value of any column that is left out.
+    const now = new Date().toISOString();
+    const { error: insertErr } = await admin.from("payslips").upsert(
+      inserts.map((row) => ({ ...FRESH_PAYSLIP_DEFAULTS, created_at: now, updated_at: now, ...row })) as any,
+      { onConflict: "payroll_run_id,employee_id" }
+    );
+    if (insertErr) throw insertErr;
+
     const { error: deleteErr } = await admin
       .from("payslips")
       .delete()
-      .eq("payroll_run_id", payroll_run_id);
+      .eq("payroll_run_id", payroll_run_id)
+      .not("employee_id", "in", `(${inserts.map((row) => row.employee_id).join(",")})`);
     if (deleteErr) throw deleteErr;
-
-    // Upsert makes regenerate idempotent even if deletes are partially blocked by policies.
-    const { error: insertErr } = await admin
-      .from("payslips")
-      .upsert(inserts as any, { onConflict: "payroll_run_id,employee_id" });
-    if (insertErr) throw insertErr;
 
     return NextResponse.json({
       success: true,

@@ -1439,11 +1439,9 @@ export default function LeaveApprovalPage() {
                     </div>
 
                     <div className="space-y-1">
-                      <p className="text-xs text-muted-foreground">Date Range</p>
+                      <p className="text-xs text-muted-foreground">Dates</p>
                       <p className="text-sm font-semibold">
-                        {format(new Date(selectedRequest.start_date), "MMM d, yyyy")}
-                        {" – "}
-                        {format(new Date(selectedRequest.end_date), "MMM d, yyyy")}
+                        {leaveDatesLabel(selectedRequest)}
                       </p>
                     </div>
 

@@ -48,6 +48,7 @@ import { useEmployeeLeaveCredits } from "@/lib/hooks/useEmployeeData";
 import { useSessionQuery } from "@/lib/hooks/useSessionQuery";
 import { useSessionLoader } from "@/lib/hooks/useSessionLoader";
 import { bustCache } from "@/lib/cache-client";
+import { cancelPortalRequest } from "@/lib/portal-cancel-request";
 import { formatSilCreditsAvailable } from "@/lib/employee-sil-display";
 import { MultiDatePicker } from "@/components/MultiDatePicker";
 import { getBiMonthlyPeriodStart } from "@/utils/bimonthly";
@@ -581,29 +582,14 @@ export default function LeaveRequestPage() {
 
   async function handleDownload(docId: string) {
     setDownloadingDocId(docId);
-    const { data, error } = await supabase
-      .from("leave_request_documents")
-      .select("file_base64, file_name, file_type")
-      .eq("id", docId)
-      .maybeSingle();
-
+    const response = await fetch(`/api/employee-portal/leave-requests?document_id=${docId}`).catch(() => null);
+    const payload = await response?.json().catch(() => null);
     setDownloadingDocId(null);
-
-    if (error) {
-      if (isSchemaMissingTableOrRelationError(error)) {
-        toast.error("Document storage is not configured");
-      } else {
-        console.error("Error fetching document:", error);
-        toast.error("Unable to fetch document");
-      }
+    if (!response?.ok || !payload?.document) {
+      toast.error(payload?.error || "Couldn't open the file. Check your connection and try again.");
       return;
     }
-    if (!data) {
-      toast.error("Unable to fetch document");
-      return;
-    }
-
-    const docData = data as {
+    const docData = payload.document as {
       file_base64: string;
       file_name: string | null;
       file_type: string | null;
@@ -1116,7 +1102,7 @@ export default function LeaveRequestPage() {
                               PENDING
                             </Badge>
                           )}
-                          {request.status === "approved_by_manager" && (
+                          {["approved_by_manager", "approved_by_pm"].includes(request.status) && (
                             <>
                               <Badge
                                 variant="outline"
@@ -1233,6 +1219,25 @@ export default function LeaveRequestPage() {
                             {request.rejection_reason}
                           </div>
                         </div>
+                      )}
+                      {["pending", "approved_by_manager", "approved_by_pm"].includes(request.status) && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className={cn(epTouchButton, "mt-2")}
+                          onClick={async () => {
+                            if (!employee) return;
+                            const sent = await cancelPortalRequest(
+                              "/api/employee-portal/leave-requests", employee.id, request.id, "Cancel this leave request?"
+                            );
+                            if (!sent) return;
+                            await bustCache();
+                            await refreshLeaveRequests({ force: true });
+                            refetchSilCredits();
+                          }}
+                        >
+                          Cancel request
+                        </Button>
                       )}
                     </RequestHistoryCard>
                   );

@@ -155,12 +155,6 @@ export default function EmployeePayslipsPage() {
   }, [profileData, employee]);
 
   useEffect(() => {
-    if (payslipsError) {
-      toast.error("Failed to load payslips");
-    }
-  }, [payslipsError]);
-
-  useEffect(() => {
     if (payslips.length === 0) return;
     const starts = payslips.map((p) => p.period_start).sort();
     const ends = payslips.map((p) => p.period_end).sort();

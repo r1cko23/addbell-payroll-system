@@ -21,6 +21,7 @@ import { purchaseOrderChanges } from "@/lib/purchase-order-changes";
 import { FOR_COMPLETION_OF_DETAILS, internalPoLinkLabel } from "@/lib/purchase-order-job-fill";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { formatCurrency } from "@/utils/format";
 import type { PurchaseOrder } from "@/types/purchase-order";
 
 type POVersion = {
@@ -36,6 +37,7 @@ type PODetail = {
   status: string;
   created_at: string;
   current_version: number;
+  total_amount: number | null;
   masterlist_link_status: "linked" | "needs_review" | null;
   masterlist_link_note: string | null;
   purchase_order_versions: POVersion[];
@@ -63,7 +65,7 @@ export default function PurchaseOrderDetailPage() {
     setLoading(true);
     const { data, error } = await supabase
       .from("purchase_orders")
-      .select("id, po_number, status, created_at, current_version, masterlist_link_status, masterlist_link_note, purchase_order_versions ( version_no, document, created_by_name, created_at )")
+      .select("id, po_number, status, created_at, current_version, total_amount, masterlist_link_status, masterlist_link_note, purchase_order_versions ( version_no, document, created_by_name, created_at )")
       .eq("id", id)
       .maybeSingle();
     setLoadFailed(!!error);
@@ -77,10 +79,12 @@ export default function PurchaseOrderDetailPage() {
 
   const handleStatusChange = async (newStatus: "approved" | "posted" | "cancelled") => {
     if (!po) return;
+    const current = po.purchase_order_versions.find((v) => v.version_no === po.current_version);
+    const what = `${current?.document.vendor.name || "No vendor"}, ${formatCurrency(Number(po.total_amount ?? 0))}.`;
     const ok = await askConfirm({
-      approved: { title: `Approve ${po.po_number}?`, description: "The printed copy will say P.O. Approved.", confirmLabel: "Approve" },
-      posted: { title: `Post ${po.po_number} to costs?`, description: "Its amount will count in the project's costs, and it can no longer be cancelled here.", confirmLabel: "Post to costs" },
-      cancelled: { title: `Cancel ${po.po_number}?`, description: "It can't be edited, printed or approved after this.", confirmLabel: "Cancel PO", cancelLabel: "Keep it", destructive: true },
+      approved: { title: `Approve ${po.po_number}?`, description: `${what} The printed copy will say P.O. Approved.`, confirmLabel: "Approve" },
+      posted: { title: `Post ${po.po_number} to costs?`, description: `${what} This amount will count in the project's costs, and it can no longer be cancelled here.`, confirmLabel: "Post to costs" },
+      cancelled: { title: `Cancel ${po.po_number}?`, description: `${what} It can't be edited, printed or approved after this.`, confirmLabel: "Cancel PO", cancelLabel: "Keep it", destructive: true },
     }[newStatus]);
     if (!ok) return;
     setActing(true);
@@ -89,8 +93,14 @@ export default function PurchaseOrderDetailPage() {
       .from("purchase_orders")
       .update({ status: newStatus, updated_at: new Date().toISOString() } as never)
       .eq("id", po.id)
+      // Only the version and status on this screen: someone may have edited it meanwhile.
+      .eq("current_version", po.current_version)
+      .eq("status", po.status)
       .select("id");
-    if (error || !data?.length) {
+    if (!error && !data?.length) {
+      toast.error("Nothing was changed. This purchase order may have been edited since you opened it, so the latest is shown now. Check it and try again.");
+      await load();
+    } else if (error) {
       toast.error("Couldn't update the status. Please try again.");
     } else {
       toast.success(`PO status updated to ${newStatus}.`);
@@ -189,6 +199,19 @@ export default function PurchaseOrderDetailPage() {
                 <Button size="sm" variant="outline" onClick={() => setShownVersion(null)}>Show version {po.current_version}</Button>
               </div>
             ) : null}
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 rounded-lg border bg-card p-4 text-sm md:hidden">
+              <dt className="text-muted-foreground">Vendor</dt>
+              <dd className="break-words font-medium">{shown.document.vendor.name || "–"}</dd>
+              <dt className="text-muted-foreground">Project</dt>
+              <dd className="break-words font-medium">{shown.document.projectTitle || "–"}</dd>
+              {isCurrent ? (
+                <>
+                  <dt className="text-muted-foreground">Total</dt>
+                  <dd className="text-base font-semibold tabular-nums">{formatCurrency(Number(po.total_amount ?? 0))}</dd>
+                </>
+              ) : null}
+            </dl>
+            <p className="text-xs text-muted-foreground md:hidden">Swipe the page below sideways to see all of it.</p>
             <Card className={cn("min-w-0", !isCurrent && "print:hidden")}>
               <CardContent className="overflow-x-auto pt-6">
                 <div className="relative mx-auto w-[186mm] overflow-hidden rounded-md border shadow-sm">

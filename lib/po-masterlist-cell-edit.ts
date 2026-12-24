@@ -12,6 +12,11 @@ function parseAmount(text: string): number | null {
   return Number.isFinite(num) ? num : null;
 }
 
+/** Why a typed P.O. amount can't be saved, or null when it can (blank clears it). */
+export function poAmountError(text: string): string | null {
+  return text.trim() && parseAmount(text) == null ? "Enter a number, like 125000.50" : null;
+}
+
 function normalizeText(text: string): string | null {
   const next = text.replace(/^\s+|\s+$/g, "");
   return next === "" ? null : next;

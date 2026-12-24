@@ -1270,6 +1270,9 @@ export function FundRequestApprovalDetail({
                 onRetry={() => loadFilesRef.current()}
               />
             ) : null}
+            {!filesFailed && supportingDocuments.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No documents attached.</p>
+            ) : null}
             {!filesFailed || supportingDocuments.length > 0 ? (
               <FundRequestSupportingDocuments documents={supportingDocuments} />
             ) : null}

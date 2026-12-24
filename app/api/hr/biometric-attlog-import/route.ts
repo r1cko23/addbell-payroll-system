@@ -36,6 +36,20 @@ function chunkArray<T>(items: T[], size: number): T[][] {
   return chunks;
 }
 
+type ExistingPunch = { employee_id: string; punched_at: string; punch_type: string };
+
+async function fetchAllRows(
+  page: (from: number, to: number) => PromiseLike<{ data: ExistingPunch[] | null; error: unknown }>
+): Promise<{ data: ExistingPunch[]; error: unknown }> {
+  const rows: ExistingPunch[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await page(from, from + 999);
+    if (error) return { data: rows, error };
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < 1000) return { data: rows, error: null };
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     const auth = await verifyEmployeeRecordEditAccess();
@@ -47,7 +61,10 @@ export async function POST(req: NextRequest) {
       punches?: PunchInput[];
       office_location_id?: string | null;
       default_device_name?: string | null;
+      /** Only count what would be saved, for the question before importing. */
+      dry_run?: boolean;
     };
+    const dryRun = body.dry_run === true;
 
     const punches = Array.isArray(body.punches) ? body.punches : null;
     const officeLocationId = body.office_location_id?.trim() || null;
@@ -171,13 +188,18 @@ export async function POST(req: NextRequest) {
 
     const existingKeys = new Set<string>();
     for (const employeeIdChunk of chunkArray(employeeIds, 200)) {
-      const { data: existingRows, error: existingError } = await admin
-        .from("time_entries")
-        .select("employee_id, punched_at, punch_type")
-        .in("employee_id", employeeIdChunk)
-        .eq("source", "biometric")
-        .gte("punched_at", minTimestamp)
-        .lte("punched_at", maxTimestamp);
+      // Selects stop at 1,000 rows; a missed row here would be imported twice.
+      const { data: existingRows, error: existingError } = await fetchAllRows((from, to) =>
+        admin
+          .from("time_entries")
+          .select("employee_id, punched_at, punch_type")
+          .in("employee_id", employeeIdChunk)
+          .eq("source", "biometric")
+          .gte("punched_at", minTimestamp)
+          .lte("punched_at", maxTimestamp)
+          .order("id")
+          .range(from, to)
+      );
 
       if (existingError) {
         console.error(existingError);
@@ -233,6 +255,11 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    if (dryRun) {
+      return NextResponse.json({ ok: true, inserted: rowsToInsert.length, skipped, unresolved });
+    }
+
+    let saved = 0;
     for (const chunk of chunkArray(rowsToInsert, 500)) {
       const { error: insertError } = await admin
         .from("time_entries")
@@ -241,10 +268,11 @@ export async function POST(req: NextRequest) {
       if (insertError) {
         console.error(insertError);
         return NextResponse.json(
-          { error: `Failed to import punches: ${insertError.message}` },
+          { error: `Import stopped after ${saved} of ${rowsToInsert.length} punches: ${insertError.message}. Import the same file again to add the rest; saved punches are skipped.` },
           { status: 500 }
         );
       }
+      saved += chunk.length;
     }
 
     return NextResponse.json({

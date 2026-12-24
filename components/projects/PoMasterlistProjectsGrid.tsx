@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 import { Plus, RefreshCw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -72,6 +72,7 @@ import {
 import type { PoMasterlistJob } from "@/types/po-masterlist";
 import { formatPoMasterlistSheetAmount, formatPoMasterlistSheetDate } from "@/lib/po-masterlist-sheet-row";
 import {
+  poAmountError,
   buildPoMasterlistCellPatch,
   editorSeedValue,
 } from "@/lib/po-masterlist-cell-edit";
@@ -389,12 +390,16 @@ function InlineCellEditor({
   onChange,
   onCommit,
   onCancel,
+  saving = false,
+  error = null,
 }: {
   field: PoMasterlistEditableColumn;
   value: string;
   onChange: (next: string) => void;
   onCommit: (next: string) => void;
   onCancel: () => void;
+  saving?: boolean;
+  error?: string | null;
 }) {
   const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const settled = useRef(false);
@@ -405,6 +410,11 @@ function InlineCellEditor({
     inputRef.current?.focus();
     inputRef.current?.select();
   }, []);
+
+  // A refused or failed save leaves the editor open, ready for another try.
+  useEffect(() => {
+    if (!saving && error) settled.current = false;
+  }, [saving, error]);
 
   function commit(next = latest.current) {
     if (settled.current) return;
@@ -431,22 +441,48 @@ function InlineCellEditor({
     }
   }
 
+  function onBlur(event: FocusEvent) {
+    // Tabbing to Try again or Cancel must not save again and take those buttons away.
+    if (event.relatedTarget instanceof HTMLElement && event.relatedTarget.closest('[role="alert"]')) return;
+    commit();
+  }
+
   function handleChange(next: string) {
     latest.current = next;
     onChange(next);
   }
+
+  const status = saving ? (
+    <p role="status" className="mt-1 text-xs text-muted-foreground">Saving…</p>
+  ) : error ? (
+    <div role="alert" className="mt-1 space-y-1 text-left text-xs text-destructive">
+      <p>{error}</p>
+      <div className="flex gap-2">
+        {/* mousedown would blur the field first and save again */}
+        <Button type="button" size="sm" className="h-8 px-2 text-xs" onMouseDown={(e) => e.preventDefault()} onClick={() => commit()}>
+          Try again
+        </Button>
+        <Button type="button" size="sm" variant="outline" className="h-8 px-2 text-xs" onMouseDown={(e) => e.preventDefault()} onClick={cancel}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  ) : null;
 
   if (field === "project_status" || field === "payment_status") {
     const catalog =
       field === "project_status" ? PROJECT_STATUS_OPTIONS : PAYMENT_STATUS_OPTIONS;
     const options = withCurrentStatusOption(catalog, value);
     return (
+      <>
       <Select
         defaultOpen
+        disabled={saving}
         value={value || undefined}
         onValueChange={(next) => commit(next)}
         onOpenChange={(open) => {
-          if (!open) cancel();
+          // Closing the list after a failed save keeps the choice; Cancel drops it.
+          if (!open && !error) cancel();
         }}
       >
         <SelectTrigger
@@ -463,12 +499,17 @@ function InlineCellEditor({
           ))}
         </SelectContent>
       </Select>
+      {status}
+      </>
     );
   }
 
   if (field === "invoice_numbers" || field === "general_remarks") {
     return (
+      <>
       <Textarea
+        readOnly={saving}
+        aria-invalid={!!error}
         ref={(node) => {
           inputRef.current = node;
         }}
@@ -477,14 +518,19 @@ function InlineCellEditor({
         className="min-h-[4.5rem] w-full min-w-[12rem] resize-y px-2 py-1.5 text-[13px]"
         aria-label={`Edit ${FIELD_LABEL[field]}`}
         onChange={(event) => handleChange(event.target.value)}
-        onBlur={() => commit()}
+        onBlur={onBlur}
         onKeyDown={onKeyDown}
       />
+      {status}
+      </>
     );
   }
 
   return (
+    <>
     <Input
+      readOnly={saving}
+      aria-invalid={!!error}
       ref={(node) => {
         inputRef.current = node;
       }}
@@ -494,9 +540,11 @@ function InlineCellEditor({
       value={value}
       aria-label={`Edit ${FIELD_LABEL[field]}`}
       onChange={(event) => handleChange(event.target.value)}
-      onBlur={() => commit()}
+      onBlur={onBlur}
       onKeyDown={onKeyDown}
     />
+    {status}
+    </>
   );
 }
 
@@ -521,6 +569,8 @@ export function PoMasterlistProjectsGrid() {
   const [editingCell, setEditingCell] = useState<EditingCell | null>(null);
   const [cellDraft, setCellDraft] = useState("");
   const [savingCell, setSavingCell] = useState<string | null>(null);
+  const [cellError, setCellError] = useState<string | null>(null);
+  const badAmount = useRef(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createForm, setCreateForm] =
@@ -617,11 +667,21 @@ export function PoMasterlistProjectsGrid() {
       toast.error("Your role cannot edit this field");
       return;
     }
+    if (savingCell) {
+      toast.error("Still saving the last cell. Try again in a moment.");
+      return;
+    }
+    if (cellError || badAmount.current) {
+      toast.error("Save or cancel the cell you're editing first");
+      return;
+    }
     setEditingCell({ jobId: job.id, field });
     setCellDraft(editorSeedValue(field, job[field]));
   }
 
   function cancelCellEdit() {
+    badAmount.current = false;
+    setCellError(null);
     setEditingCell(null);
     setCellDraft("");
   }
@@ -631,24 +691,43 @@ export function PoMasterlistProjectsGrid() {
     field: PoMasterlistEditableColumn,
     nextText = cellDraft
   ) {
+    // Cleared first so the same error twice still counts as a new one for the editor.
+    badAmount.current = false;
+    setCellError(null);
+    setCellDraft(nextText);
+    const amountError = field === "po_amount" ? poAmountError(nextText) : null;
+    if (amountError) {
+      badAmount.current = true;
+      window.setTimeout(() => setCellError(amountError));
+      return;
+    }
     const patch = buildPoMasterlistCellPatch(field, nextText, job[field]);
-    setEditingCell(null);
-    setCellDraft("");
-    if (!patch) return;
-    const saveKey = `${job.id}:${field}`;
-    setSavingCell(saveKey);
+    if (!patch) {
+      cancelCellEdit();
+      return;
+    }
+    // The editor stays open with what was typed until the save worked.
+    setSavingCell(`${job.id}:${field}`);
     try {
       const updated = await patchPoMasterlistJob(job.id, {
         [patch.field]: patch.value,
       });
       replaceJob(updated);
+      cancelCellEdit();
       toast.success("Saved");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Save failed");
+      setCellError(err instanceof Error && err.message ? err.message : "Couldn't save. Check your connection.");
     } finally {
       setSavingCell(null);
     }
   }
+
+  // Searching or changing page can take the row, and its error, off the screen.
+  useEffect(() => {
+    if (!cellError || !editingCell || isFetching || rows.some((job) => job.id === editingCell.jobId)) return;
+    toast.error(`${FIELD_LABEL[editingCell.field]} wasn't saved. ${cellError}`);
+    cancelCellEdit();
+  }, [cellError, editingCell, isFetching, rows]);
 
   function isEditing(jobId: string, field: PoMasterlistEditableColumn) {
     return editingCell?.jobId === jobId && editingCell.field === field;
@@ -661,6 +740,12 @@ export function PoMasterlistProjectsGrid() {
       !createForm.client_name.trim()
     ) {
       toast.error("P.O. NUMBER, PROJECT TITLE, and CLIENT are required");
+      return;
+    }
+    const amountError = poAmountError(createForm.po_amount);
+    if (amountError) {
+      toast.error(`P.O. amount: ${amountError}`);
+      document.getElementById("new_job_po_amount")?.focus();
       return;
     }
     setCreating(true);
@@ -863,6 +948,12 @@ export function PoMasterlistProjectsGrid() {
         <p className="text-sm text-muted-foreground">No jobs match these filters.</p>
       ) : (
         <>
+          {editableColumns.length > 0 ? (
+            <p className="text-xs text-muted-foreground">
+              <span className="hidden md:inline">To edit, double-click a cell, or select it and press Enter.</span>
+              <span className="md:hidden">Tap a value to edit it.</span>
+            </p>
+          ) : null}
           <DbDesktopBlock>
             <div className={dbTableShell}>
               <table className="w-full table-fixed border-collapse text-center text-[13px] leading-snug">
@@ -919,6 +1010,14 @@ export function PoMasterlistProjectsGrid() {
                                   ? "Double-click to edit"
                                   : "Your role cannot edit this field"
                             }
+                            tabIndex={editable && !editing ? 0 : undefined}
+                            onKeyDown={(event) => {
+                              if (event.target !== event.currentTarget) return;
+                              if (event.key !== "Enter" && event.key !== "F2") return;
+                              if (!editable || editing || savingCell) return;
+                              event.preventDefault();
+                              startCellEdit(job, field);
+                            }}
                             onDoubleClick={() => {
                               if (editing || savingCell) return;
                               startCellEdit(job, field);
@@ -933,6 +1032,8 @@ export function PoMasterlistProjectsGrid() {
                                   void commitCellEdit(job, field, next)
                                 }
                                 onCancel={cancelCellEdit}
+                                saving={savingCell != null}
+                                error={cellError}
                               />
                             ) : (
                               renderGridCell(job, field)
@@ -969,11 +1070,11 @@ export function PoMasterlistProjectsGrid() {
                           editing
                             ? undefined
                             : editable
-                              ? "Double-tap to edit"
+                              ? "Tap to edit"
                               : "Your role cannot edit this field"
                         }
-                        onDoubleClick={() => {
-                          if (editing || savingCell) return;
+                        onClick={() => {
+                          if (!editable || editing || savingCell) return;
                           startCellEdit(job, field);
                         }}
                       >
@@ -990,6 +1091,8 @@ export function PoMasterlistProjectsGrid() {
                                 void commitCellEdit(job, field, next)
                               }
                               onCancel={cancelCellEdit}
+                              saving={savingCell != null}
+                              error={cellError}
                             />
                           </div>
                         ) : field === "invoice_numbers" ? (

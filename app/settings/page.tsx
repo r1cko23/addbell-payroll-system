@@ -58,6 +58,7 @@ import { DbDesktopBlock, DbMobileBlock } from "@/components/dashboard/DashboardV
 import { DashboardMobileField } from "@/components/dashboard/DashboardMobileField";
 import { dbDialogContent, dbDialogFooter, dbHeaderButton, dbPageWrapper } from "@/lib/dashboard-ui";
 import { cn } from "@/lib/utils";
+import { getManilaTodayYmd } from "@/lib/bundy-business-day";
 
 interface User {
   id: string;
@@ -88,14 +89,15 @@ interface User {
 interface Holiday {
   id: string;
   holiday_date: string;
-  holiday_name: string;
-  holiday_type: "regular" | "non-working";
-  year: number;
+  name: string;
+  is_regular: boolean;
 }
 
 type SettingsPayload = {
   currentUser: any;
   users: User[];
+  /** Null when they failed to load. */
+  holidays: Holiday[] | null;
 };
 
 export default function SettingsPage() {
@@ -111,11 +113,12 @@ export default function SettingsPage() {
 
     let currentUserData: any = null;
     if (user) {
-      const { data: userData } = await supabase
+      const { data: userData, error: userError } = await supabase
         .from("profiles")
         .select("*")
         .eq("id", user.id)
         .single();
+      if (userError) throw userError;
       currentUserData = userData;
     }
 
@@ -128,6 +131,15 @@ export default function SettingsPage() {
 
     if (usersError) throw usersError;
 
+    const thisYear = Number(getManilaTodayYmd().slice(0, 4));
+    const { data: holidayRows, error: holidaysError } = await supabase
+      .from("holidays")
+      .select("id, holiday_date, name, is_regular")
+      .gte("holiday_date", `${thisYear}-01-01`)
+      .lte("holiday_date", `${thisYear + 1}-12-31`)
+      .order("holiday_date");
+    if (holidaysError) console.error("Loading holidays failed:", holidaysError);
+
     const usersWithEmptyGroups = (usersData || []).map((user: any) => ({
       ...user,
       assigned_ot_groups: [] as any[],
@@ -137,6 +149,7 @@ export default function SettingsPage() {
     return {
       currentUser: currentUserData,
       users: usersWithEmptyGroups,
+      holidays: holidaysError ? null : ((holidayRows ?? []) as Holiday[]),
     };
   }, [supabase]);
 
@@ -152,7 +165,7 @@ export default function SettingsPage() {
   const currentUser = settingsData?.currentUser ?? null;
   const users = settingsData?.users ?? [];
   const loading = profileLoading || settingsLoading;
-  const [holidays] = useState<Holiday[]>([]);
+  const holidays = settingsData?.holidays ?? [];
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [selectedOTGroups, setSelectedOTGroups] = useState<string[]>([]);
   const [showUserModal, setShowUserModal] = useState(false);
@@ -197,25 +210,19 @@ export default function SettingsPage() {
   const canManageUsers = isAdmin;
   const canManageAccessControl = isAdmin;
 
+  function openEditUser(user: User) {
+    setEditingUser(user);
+    setNewUser({ email: user.email, full_name: user.full_name, password: "", role: user.role, ot_groups: [] });
+    setShowUserModal(true);
+  }
+
   async function handleCreateUser() {
-    console.log("handleCreateUser called", {
-      newUser,
-      creatingUser,
-      passwordLength: newUser.password?.length,
-    });
 
     // Client-side validation
     const trimmedEmail = newUser.email?.trim() || "";
     const trimmedFullName = newUser.full_name?.trim() || "";
     const trimmedPassword = newUser.password?.trim() || "";
 
-    console.log("Validation check:", {
-      hasEmail: !!trimmedEmail,
-      hasFullName: !!trimmedFullName,
-      hasPassword: !!trimmedPassword,
-      passwordLength: trimmedPassword.length,
-      hasRole: !!newUser.role,
-    });
 
     if (
       !trimmedEmail ||
@@ -223,13 +230,6 @@ export default function SettingsPage() {
       !trimmedPassword ||
       !newUser.role
     ) {
-      console.log("Validation failed: missing fields", {
-        trimmedEmail,
-        trimmedFullName,
-        trimmedPassword: trimmedPassword ? "***" : "",
-        passwordLength: trimmedPassword.length,
-        role: newUser.role,
-      });
       toast.error("Please fill in all required fields");
       return;
     }
@@ -237,24 +237,18 @@ export default function SettingsPage() {
     // Validate email format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(trimmedEmail)) {
-      console.log("Email validation failed:", trimmedEmail);
       toast.error("Please enter a valid email address");
       return;
     }
 
     // Validate password length
     if (trimmedPassword.length < 8) {
-      console.log("Password validation failed:", {
-        length: trimmedPassword.length,
-        required: 8,
-      });
       toast.error(
         `Password must be at least 8 characters long (currently ${trimmedPassword.length})`
       );
       return;
     }
 
-    console.log("All validations passed, proceeding with API call");
 
     setCreatingUser(true);
     try {
@@ -267,7 +261,6 @@ export default function SettingsPage() {
       });
 
       const data = await response.json();
-      console.log("API response:", { status: response.status, data });
 
       if (!response.ok) {
         const errorMessage = data.details
@@ -542,6 +535,9 @@ export default function SettingsPage() {
                         ) : null}
                       </div>
                       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                        <Button variant="outline" className={dbHeaderButton} onClick={() => openEditUser(user)}>
+                          Edit
+                        </Button>
                         {user.is_active ? (
                           <Button
                             variant="outline"
@@ -710,6 +706,10 @@ export default function SettingsPage() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => openEditUser(user)}>
+                              <Icon name="PencilSimple" size={IconSizes.sm} className="mr-2" />
+                              Edit
+                            </DropdownMenuItem>
                             {user.is_active ? (
                               <DropdownMenuItem
                                 onClick={() => setUserToDeactivate(user)}
@@ -917,15 +917,17 @@ export default function SettingsPage() {
 
         {/* Holidays */}
         <CardSection
-          title="Philippine Holidays 2025"
-          description="The system automatically detects these holidays."
+          title="Philippine holidays"
+          description="The saved holidays payroll uses for this year and next."
         >
+          {settingsData?.holidays === null && <LoadError what="the holidays" onRetry={() => refreshSettings({ force: true })} />}
+          {settingsData?.holidays?.length === 0 && <BodySmall className="mb-3 text-muted-foreground">No holidays are saved for this year or next.</BodySmall>}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <VStack gap="3" align="start">
               <H4>Regular Holidays (2x Pay)</H4>
               <VStack gap="2" className="w-full">
                 {holidays
-                  .filter((h) => h.holiday_type === "regular")
+                  .filter((h) => h.is_regular)
                   .map((holiday) => (
                     <HStack
                       key={holiday.id}
@@ -933,7 +935,7 @@ export default function SettingsPage() {
                       align="center"
                       className="p-2 bg-destructive/10 rounded w-full"
                     >
-                      <BodySmall>{holiday.holiday_name}</BodySmall>
+                      <BodySmall>{holiday.name}</BodySmall>
                       <Caption>
                         {formatDateDisplay(holiday.holiday_date)}
                       </Caption>
@@ -946,7 +948,7 @@ export default function SettingsPage() {
               <H4>Non-Working Holidays (1.3x Pay)</H4>
               <VStack gap="2" className="w-full">
                 {holidays
-                  .filter((h) => h.holiday_type === "non-working")
+                  .filter((h) => !h.is_regular)
                   .map((holiday) => (
                     <HStack
                       key={holiday.id}
@@ -954,7 +956,7 @@ export default function SettingsPage() {
                       align="center"
                       className="p-2 bg-warning/10 rounded w-full"
                     >
-                      <BodySmall>{holiday.holiday_name}</BodySmall>
+                      <BodySmall>{holiday.name}</BodySmall>
                       <Caption>
                         {formatDateDisplay(holiday.holiday_date)}
                       </Caption>
@@ -1015,7 +1017,8 @@ export default function SettingsPage() {
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                       userId: editingUser.id,
-                      role: newUser.role,
+                      // Some roles can't be assigned here, so send the role only when it was changed.
+                      ...(newUser.role !== editingUser.role ? { role: newUser.role } : {}),
                       full_name: newUser.full_name,
                     }),
                   });
@@ -1026,6 +1029,7 @@ export default function SettingsPage() {
 
                   toast.success("User updated successfully!");
                   setShowUserModal(false);
+                  setNewUser({ email: "", full_name: "", password: "", role: "hr", ot_groups: [] });
                   setEditingUser(null);
                   setSelectedOTGroups([]);
                   await loadData();
@@ -1047,12 +1051,6 @@ export default function SettingsPage() {
                 ot_groups: selectedOTGroups,
               };
 
-              console.log("=== FORM SUBMIT TRIGGERED ===", {
-                formData,
-                creatingUser,
-                passwordLength: formData.password?.length,
-                passwordValue: formData.password ? "***" : "empty",
-              });
 
               if (creatingUser) {
                 console.warn("Form submission blocked - already creating user");
@@ -1061,17 +1059,10 @@ export default function SettingsPage() {
               }
 
               // Call handleCreateUser
-              console.log("Calling handleCreateUser...");
               handleCreateUser().catch((error) => {
                 console.error("Error in form submit handler:", error);
                 toast.error(error.message || "Failed to create user");
               });
-            }}
-            onKeyDown={(e) => {
-              // Allow Enter key to submit
-              if (e.key === "Enter" && !creatingUser) {
-                console.log("Enter key pressed in form");
-              }
             }}
           >
             <VStack gap="4" className="mt-4">
@@ -1091,7 +1082,7 @@ export default function SettingsPage() {
                     }
                   }}
                   onBlur={(e) => validateEmail(e.target.value)}
-                  disabled={creatingUser}
+                  disabled={creatingUser || !!editingUser}
                   className={emailError ? "border-destructive" : ""}
                 />
                 {emailError && (
@@ -1152,12 +1143,15 @@ export default function SettingsPage() {
                   onValueChange={(value: string) =>
                     setNewUser({ ...newUser, role: value })
                   }
-                  disabled={creatingUser}
+                  disabled={creatingUser || (!!editingUser && editingUser.id === currentUser?.id)}
                 >
                   <SelectTrigger id="role">
                     <SelectValue placeholder="Select a role" />
                   </SelectTrigger>
                   <SelectContent>
+                    {editingUser && !(ASSIGNABLE_STAFF_ROLES as readonly string[]).includes(editingUser.role) && (
+                      <SelectItem value={editingUser.role}>{formatRoleName(editingUser.role)}</SelectItem>
+                    )}
                     {ASSIGNABLE_STAFF_ROLES.map((role) => (
                       <SelectItem key={role} value={role}>
                         {formatRoleName(role)}
@@ -1192,16 +1186,6 @@ export default function SettingsPage() {
                 type="submit"
                 disabled={creatingUser || (!editingUser && !newUser.password)}
                 className={creatingUser ? "opacity-50 cursor-not-allowed" : ""}
-                onClick={(e) => {
-                  // Also handle click directly as fallback
-                  console.log("Button clicked directly", {
-                    newUser,
-                    creatingUser,
-                    passwordLength: newUser.password?.length,
-                    editingUser: !!editingUser,
-                  });
-                  // Let form handle submission, but log for debugging
-                }}
               >
                 {creatingUser ? (
                   <>

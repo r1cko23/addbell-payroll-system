@@ -45,6 +45,8 @@ import { DashboardMobileField } from "@/components/dashboard/DashboardMobileFiel
 import { DashboardPageHeader } from "@/components/dashboard/DashboardPageHeader";
 import { dbHeaderActions, dbHeaderButton, dbPageWrapper } from "@/lib/dashboard-ui";
 import { cn } from "@/lib/utils";
+import { useUnsavedGuard } from "@/lib/hooks/useUnsavedGuard";
+import { askConfirm } from "@/components/ui/confirm-dialog";
 import { PurchaseOrderPrint } from "@/components/PurchaseOrderPrint";
 import {
   DEFAULT_COMPANY,
@@ -93,7 +95,7 @@ interface PORow {
 }
 
 /** The saved PO being changed; saving it adds the next version. */
-type EditingPO = { id: string; version: number; document: PurchaseOrder };
+type EditingPO = { id: string; version: number; status: string; document: PurchaseOrder };
 
 const STATUS_COLORS: Record<string, "default" | "secondary" | "destructive"> = {
   draft: "secondary", approved: "default", posted: "default", cancelled: "destructive",
@@ -344,6 +346,15 @@ function PurchaseOrderPageContent() {
     clientPoNumber: selectedJob?.po_number.trim() || undefined,
   };
 
+  // What was on the form when it opened, to tell whether anything would be lost.
+  const formKey = JSON.stringify([selectedVendorId, selectedJob?.id, notLinkedYet, date, vendor, requisitioner, projectTitle, deliverTo, items, vatMode, paymentTerms]);
+  const [openedKey, setOpenedKey] = useState(formKey);
+  useEffect(() => {
+    if (view === "create") setOpenedKey(formKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a form opens, not on each edit
+  }, [view, editing?.id]);
+  const confirmLeave = useUnsavedGuard(view === "create" && !isSavingPO && formKey !== openedKey, "purchase order");
+
   const handleSaveAndPost = useCallback(async () => {
     const saveError = internalPoSaveError({
       vendorId: selectedVendorId,
@@ -365,6 +376,17 @@ function PurchaseOrderPageContent() {
       return;
     }
 
+    if (
+      editing &&
+      editing.status !== "draft" &&
+      !(await askConfirm({
+        title: `Save version ${editing.version + 1}?`,
+        description: `This purchase order is ${editing.status}. Saving a change puts it back to draft, so it has to be approved again.`,
+        confirmLabel: "Save and return to draft",
+      }))
+    )
+      return;
+
     setIsSavingPO(true);
     try {
       let catalogProjectId: string | null = null;
@@ -384,7 +406,7 @@ function PurchaseOrderPageContent() {
         );
         if (!catalogProjectId) {
           toast.error(
-            "This job isn't linked to a catalog project yet. Open Projects, save the job once, then retry."
+            "This job isn't linked to a project record yet. Open Projects in another tab and save the job once, then save here again. What you typed stays on this page."
           );
           return;
         }
@@ -492,11 +514,12 @@ function PurchaseOrderPageContent() {
     void (async () => {
       const { data, error } = await supabase
         .from("purchase_orders")
-        .select("vendor_id, project_id, po_masterlist_job_id, current_version, purchase_order_versions ( version_no, document )")
+        .select("status, vendor_id, project_id, po_masterlist_job_id, current_version, purchase_order_versions ( version_no, document )")
         .eq("id", editId)
         .single();
       if (stale) return;
       const row = data as unknown as {
+        status: string;
         vendor_id: string | null;
         project_id: string | null;
         po_masterlist_job_id: string | null;
@@ -509,7 +532,7 @@ function PurchaseOrderPageContent() {
         router.replace(`/purchase-order/${editId}`);
         return;
       }
-      setEditing({ id: editId, version: row.current_version, document: saved });
+      setEditing({ id: editId, version: row.current_version, status: row.status, document: saved });
       setSelectedVendorId(row.vendor_id ?? "");
       setSelectedJob(
         row.po_masterlist_job_id
@@ -707,7 +730,11 @@ function PurchaseOrderPageContent() {
     <div className={cn("min-w-0 w-full", dbPageWrapper)}>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
         <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" aria-label="Back" onClick={() => (editing ? router.push(`/purchase-order/${editing.id}`) : setView("list"))}><ArrowLeft className="h-5 w-5" /></Button>
+          <Button variant="ghost" size="icon" aria-label="Back" onClick={async () => {
+            if (!(await confirmLeave())) return;
+            if (editing) router.push(`/purchase-order/${editing.id}`);
+            else setView("list");
+          }}><ArrowLeft className="h-5 w-5" /></Button>
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">{editing ? `Edit ${editing.document.poNumber}` : "New purchase order"}</h1>
             <PageSubtitle className="mt-0.5">

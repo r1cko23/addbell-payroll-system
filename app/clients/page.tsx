@@ -20,7 +20,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import {
   Table,
@@ -107,12 +106,6 @@ export default function ClientsPage() {
   const [isActive, setIsActive] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    if (isError) {
-      toast.error("Failed to load clients");
-    }
-  }, [isError]);
-
   const handleOpenDialog = (client?: Client) => {
     if (client) {
       setEditingClient(client);
@@ -164,6 +157,16 @@ export default function ClientsPage() {
     }
     if (!tin.trim()) {
       toast.error("TIN is required");
+      return;
+    }
+
+    const sameCode = clients.find(
+      (client) => client.id !== editingClient?.id && client.client_code?.trim().toUpperCase() === clientCode.trim().toUpperCase()
+    );
+    // An old duplicate must not block editing the rest of the record.
+    if (sameCode && clientCode.trim() !== editingClient?.client_code?.trim()) {
+      toast.error(`PO code ${clientCode.trim()} is already used by ${sameCode.name}. Use another code.`);
+      document.getElementById("client_code")?.focus();
       return;
     }
 
@@ -270,14 +273,12 @@ export default function ClientsPage() {
         </div>
         {canCreateClients && (
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-            <DialogTrigger asChild>
               <div className={dbHeaderActions}>
-                <Button onClick={() => handleOpenDialog()} className={dbHeaderButton}>
+                <Button onClick={() => handleOpenDialog()} disabled={loading || (isError && clients.length === 0)} className={dbHeaderButton}>
                   <Plus className="h-4 w-4 mr-2" />
                   New client
                 </Button>
               </div>
-            </DialogTrigger>
             <DialogContent className={cn(dbDialogContent, "max-w-2xl")}>
               <DialogHeader>
                 <DialogTitle>

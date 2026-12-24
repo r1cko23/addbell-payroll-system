@@ -314,11 +314,6 @@ export default function EmployeesPage() {
     setOvertimeGroups(employeesCacheData.overtimeGroups);
   }, [employeesCacheData]);
 
-  useEffect(() => {
-    if (!employeesCacheError) return;
-    toast.error(`Failed to load employees: ${employeesCacheError}`);
-  }, [employeesCacheError]);
-
   async function reloadEmployees() {
     await bustCache();
     await refreshEmployeesCache({ force: true });
@@ -347,7 +342,8 @@ export default function EmployeesPage() {
     setShowModal(true);
     void loadModalClockSites(null);
     try {
-      const { data } = await supabase.from("employees").select("employee_code");
+      const { data, error } = await supabase.from("employees").select("employee_code");
+      if (error) throw error;
       const max = Math.max(
         0,
         ...(data ?? [])
@@ -356,7 +352,8 @@ export default function EmployeesPage() {
       );
       setFormData((prev) => ({ ...prev, employee_code: String(max + 1) }));
     } catch {
-      setFormData((prev) => ({ ...prev, employee_code: "1" }));
+      // Leave it blank: a guess could repeat someone else's number.
+      toast.error("Couldn't suggest the next biometric ID. Type it in.");
     }
   }
 
@@ -591,6 +588,14 @@ export default function EmployeesPage() {
         destructive: true,
       });
       if (!ok) return;
+    } else if (employee.employment_status !== "inactive") {
+      const ok = await askConfirm({
+        title: `Make ${fullName(employee)} active again?`,
+        description: `Their status is ${employee.employment_status}. They will be included in new payroll runs and can be scheduled and clocked in.`,
+        confirmLabel: "Make active",
+        destructive: true,
+      });
+      if (!ok) return;
     }
     try {
       const { error } = await supabase.from("employees").update({ employment_status: newStatus } as never).eq("id", employee.id);
@@ -751,7 +756,7 @@ export default function EmployeesPage() {
                 <HStack gap="2" align="center" className="shrink-0">
                   <Icon name="User" size={IconSizes.sm} className="text-muted-foreground" />
                   <Badge variant="secondary" className="font-normal">
-                    {filteredEmployees.length} employees
+                    {employeesCacheError && !employeesCacheData ? "Not loaded" : `${filteredEmployees.length} ${filteredEmployees.length === 1 ? "employee" : "employees"}`}
                   </Badge>
                 </HStack>
               </HStack>

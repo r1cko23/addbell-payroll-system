@@ -1,10 +1,8 @@
 "use client";
 
 import { LoadError } from "@/components/ui/load-error";
-import { useCallback, useEffect } from "react";
+import { useCallback } from "react";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
-import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +24,6 @@ interface Assignment {
 }
 
 export default function EmployeePortalProjectTimePage() {
-  const supabase = createClient();
   const session = useEmployeeSession();
   const employeeId = session?.employee?.id ?? null;
   const assignmentsCacheKey = employeeId
@@ -34,21 +31,15 @@ export default function EmployeePortalProjectTimePage() {
     : null;
 
   const loadAssignments = useCallback(async () => {
-    const { data, error } = await supabase
-      .from("project_assignments")
-      .select("id, project_id, role, start_date, end_date, is_active, projects:project_id ( id, code, name, status )")
-      .eq("employee_id", employeeId)
-      .eq("is_active", true)
-      .order("start_date", { ascending: false });
-
-    if (error) throw error;
-    const rows = data ?? [];
-    return rows.map((row) => {
+    const response = await fetch(`/api/employee-portal/project-assignments?employee_id=${employeeId}`);
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || !payload) throw new Error(payload?.error || "Couldn't load your projects");
+    return (payload.assignments as any[]).map((row) => {
       const p = row.projects;
       const project = Array.isArray(p) ? p[0] ?? null : p;
       return { ...row, projects: project } as Assignment;
     });
-  }, [employeeId, supabase]);
+  }, [employeeId]);
 
   const {
     data: assignmentsData,
@@ -59,13 +50,6 @@ export default function EmployeePortalProjectTimePage() {
     enabled: !!assignmentsCacheKey,
   });
   const assignments = assignmentsData ?? [];
-
-  useEffect(() => {
-    if (assignmentsError) {
-      toast.error("Failed to load projects");
-      console.error(assignmentsError);
-    }
-  }, [assignmentsError]);
 
   if (!employeeId) {
     return (
@@ -114,7 +98,7 @@ export default function EmployeePortalProjectTimePage() {
                 <CardHeader className="pb-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <CardTitle>{project.name}</CardTitle>
+                      <CardTitle keepCase>{project.name}</CardTitle>
                       <p className="text-sm text-muted-foreground mt-0.5">{project.code}</p>
                     </div>
                     <Badge variant={isActive ? "default" : "secondary"} className="capitalize">

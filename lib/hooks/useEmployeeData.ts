@@ -87,7 +87,11 @@ export function useEmployeeLeaveCredits({
     silAnnualAllotment,
     loading,
     error,
-    refetch: fetchCredits,
+    // Asked for on purpose (after filing or cancelling), so skip the one-minute cache.
+    refetch: () => {
+      cacheRef.current = {};
+      return fetchCredits();
+    },
   };
 }
 

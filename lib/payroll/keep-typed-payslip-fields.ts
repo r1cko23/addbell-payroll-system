@@ -8,6 +8,24 @@ import { computePayslipNetPay } from "@/lib/payslip-net";
 export const TYPED_PAYSLIP_COLUMNS =
   "employee_id, deductions_breakdown, total_deductions, sss_amount, philhealth_amount, pagibig_amount, apply_sss, apply_philhealth, apply_pagibig, adjustment_amount, adjustment_reason, allowance_amount, payslip_number, week_number, period_type";
 
+/** The database defaults of the columns Build register may leave out, so a rebuild resets them. */
+export const FRESH_PAYSLIP_DEFAULTS = {
+  payslip_number: null,
+  week_number: null,
+  period_type: null,
+  created_by: null,
+  adjustment_amount: 0,
+  adjustment_reason: null,
+  allowance_amount: 0,
+  thirteenth_month_pay: 0,
+  apply_sss: true,
+  apply_philhealth: true,
+  apply_pagibig: true,
+  sss_amount: 0,
+  philhealth_amount: 0,
+  pagibig_amount: 0,
+};
+
 type Row = Record<string, any>;
 
 /** The editor saves `weekly` and the line lists; Build register never writes them. */

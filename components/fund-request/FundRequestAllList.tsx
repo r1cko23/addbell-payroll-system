@@ -41,6 +41,7 @@ import { canRequesterManageFundRequest } from "@/lib/fund-request-requester-edit
 export type FundRequestListRow = FundRequestRow & {
   projects: { name: string; code: string } | null;
   vendors?: { name?: string | null } | null;
+  employees?: { full_name?: string | null } | null;
 };
 
 export function FundRequestAllList({
@@ -53,6 +54,7 @@ export function FundRequestAllList({
   requesterUserId,
   requesterIsOperationsManager = false,
   onRequestDeleted,
+  showRequester = false,
   emptyLabel = "No fund requests yet.",
   filteredEmptyLabel = "No fund requests match your filters.",
 }: {
@@ -64,6 +66,7 @@ export function FundRequestAllList({
   requesterEmployeeId: string | null;
   requesterUserId?: string | null;
   requesterIsOperationsManager?: boolean;
+  showRequester?: boolean;
   onRequestDeleted: (requestId: string) => void;
   emptyLabel?: string;
   filteredEmptyLabel?: string;
@@ -113,7 +116,8 @@ export function FundRequestAllList({
       const matchProject = getFundRequestListProjectLabel(r)
         .toLowerCase()
         .includes(term);
-      if (!matchPurpose && !matchProject) return false;
+      const matchRequester = showRequester && (r.employees?.full_name ?? "").toLowerCase().includes(term);
+      if (!matchPurpose && !matchProject && !matchRequester) return false;
     }
     return true;
   });
@@ -150,6 +154,7 @@ export function FundRequestAllList({
           <thead className="border-b bg-muted/40">
             <tr>
               <th className="px-4 py-3 font-medium">Date</th>
+              {showRequester ? <th className="px-4 py-3 font-medium">Requester</th> : null}
               <th className="px-4 py-3 font-medium">Project</th>
               <th className="px-4 py-3 font-medium">Purpose</th>
               <th className="px-4 py-3 font-medium text-right">Total (PHP)</th>
@@ -168,6 +173,7 @@ export function FundRequestAllList({
                 <td className="px-4 py-3 whitespace-nowrap">
                   {format(new Date(r.request_date), "MMM d, yyyy")}
                 </td>
+                {showRequester ? <td className="px-4 py-3">{r.employees?.full_name ?? "–"}</td> : null}
                 <td className="px-4 py-3 max-w-[180px] truncate">
                   {getFundRequestListProjectLabel(r)}
                 </td>
@@ -249,6 +255,7 @@ export function FundRequestAllList({
                   <div className="text-sm font-semibold">
                     {format(new Date(r.request_date), "MMM d, yyyy")}
                   </div>
+                  {showRequester ? <div className="text-sm">{r.employees?.full_name ?? "–"}</div> : null}
                   <div className="text-xs text-muted-foreground mt-1">
                     {getFundRequestListProjectLabel(r)}
                   </div>

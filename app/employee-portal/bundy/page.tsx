@@ -2627,7 +2627,9 @@ export default function BundyClockPage() {
                     }
                     return sum + d.bh;
                   }, 0);
-                  const daysWork = totalBH / 8;
+                  const daysWork = attendanceDays.filter(
+                    (d) => d.date >= weekStartStr && d.date <= weekEndStr && (d.timeOut ?? "").split(", ").some((out) => out && out !== "—")
+                  ).length;
                   const totalOT = attendanceDays
                     .filter((d) => d.date >= weekStartStr && d.date <= weekEndStr)
                     .reduce((sum, d) => sum + d.ot, 0);
@@ -2644,7 +2646,7 @@ export default function BundyClockPage() {
                   return (
                     <tr className="border-t-2 border-primary/30 bg-primary/5 font-semibold">
                       <td colSpan={5} className="px-2 py-1.5 text-xs">
-                        Days worked (Wed–Tue): {Math.round(daysWork)}
+                        Days worked (Wed–Tue): {daysWork}
                       </td>
                       <td className="px-2 py-1.5 text-xs text-right">
                         {totalBH.toFixed(1)}

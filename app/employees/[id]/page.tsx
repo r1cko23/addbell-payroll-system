@@ -13,6 +13,7 @@ import { DbDesktopBlock, DbMobileBlock } from "@/components/dashboard/DashboardV
 import { DashboardMobileField } from "@/components/dashboard/DashboardMobileField";
 import { dbPageWrapper } from "@/lib/dashboard-ui";
 import { cn } from "@/lib/utils";
+import { useUnsavedGuard } from "@/lib/hooks/useUnsavedGuard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -145,6 +146,11 @@ export default function EmployeeDetailPage() {
   const [saving, setSaving] = useState(false);
 
   const [editForm, setEditForm] = useState<Partial<Employee>>({});
+  const [tab, setTab] = useState("personal");
+  const confirmLeave = useUnsavedGuard(
+    editing && !saving && JSON.stringify(editForm) !== JSON.stringify(employee),
+    "employee changes"
+  );
 
   const [clockOffices, setClockOffices] = useState<ClockOfficeLocation[]>([]);
   const [clockSelectedIds, setClockSelectedIds] = useState<string[]>([]);
@@ -216,6 +222,7 @@ export default function EmployeeDetailPage() {
     const firstName = toUpperRequired(editForm.first_name);
     if (!firstName || !toUpperRequired(editForm.last_name)) {
       toast.error("First name and last name can't be blank.");
+      setTab("personal");
       setSaving(false);
       return;
     }
@@ -371,7 +378,7 @@ export default function EmployeeDetailPage() {
       return;
     }
     const ok = await askConfirm({
-      title: "Reset this employee's portal password?",
+      title: `Reset ${empFullName}'s portal password?`,
       description: useDefaultPassword
         ? "Their current password stops working right away. They sign in with their company ID number until they change it."
         : "Their current password stops working right away. Give them the new one you typed.",
@@ -493,7 +500,7 @@ export default function EmployeeDetailPage() {
             )}
             {canEdit && editing && (
               <>
-                <Button size="sm" variant="outline" onClick={() => setEditing(false)}>
+                <Button size="sm" variant="outline" onClick={async () => (await confirmLeave()) && setEditing(false)}>
                   Cancel
                 </Button>
                 <Button size="sm" onClick={handleSave} disabled={saving}>
@@ -534,7 +541,7 @@ export default function EmployeeDetailPage() {
           );
         })()}
 
-        <Tabs defaultValue="personal" className="space-y-4">
+        <Tabs value={tab} onValueChange={setTab} className="space-y-4">
           <TabsList className="w-full justify-start overflow-x-auto">
             <TabsTrigger value="personal">Personal Info</TabsTrigger>
             <TabsTrigger value="employment">Employment</TabsTrigger>
@@ -1256,6 +1263,7 @@ export default function EmployeeDetailPage() {
                   <div className="flex flex-wrap gap-2">
                     <Button
                       type="button"
+                      variant="outline"
                       onClick={() => resetPortalPassword(true)}
                       disabled={portalSaving}
                     >

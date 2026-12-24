@@ -1,10 +1,9 @@
 "use client";
 
 import { LoadError } from "@/components/ui/load-error";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
-import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -97,12 +96,6 @@ export default function EmployeeMyTimesheetPage() {
     timesheetUrl,
     { enabled: !!employee?.id }
   );
-
-  useEffect(() => {
-    if (error) {
-      toast.error(error || "Failed to load timesheet");
-    }
-  }, [error]);
 
   const statusKey = data?.timesheet_status || "preview";
   const statusLabel =
@@ -279,6 +272,7 @@ export default function EmployeeMyTimesheetPage() {
               </>
             )}
 
+            {error && !data ? null : (
             <Card className="mt-4 border-dashed bg-muted/30">
               <CardContent className="p-4">
                 <BodySmall className="text-muted-foreground">
@@ -293,6 +287,7 @@ export default function EmployeeMyTimesheetPage() {
                 </BodySmall>
               </CardContent>
             </Card>
+            )}
           </CardContent>
         </Card>
       </div>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
+import { askConfirm } from "@/components/ui/confirm-dialog";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import {
   Card,
@@ -260,12 +261,14 @@ export default function AttlogImportPage() {
     setImportResult(null);
 
     try {
+      const send = async (dryRun: boolean) => {
       const response = await fetch("/api/hr/biometric-attlog-import", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
+          dry_run: dryRun,
           punches: normalizedPreview.punches.map((punch) => ({
             employee_code: punch.employee_code,
             punched_at: punch.punched_at,
@@ -287,6 +290,28 @@ export default function AttlogImportPage() {
         const message = "error" in json ? json.error : undefined;
         throw new Error(message || "Import failed");
       }
+      return json;
+      };
+
+      const check = await send(true);
+      const unknownPins = Array.from(new Set(check.unresolved.map((row) => row.employee_code)));
+      if (check.inserted === 0) {
+        setImportResult({ inserted: 0, skipped: check.skipped, unresolved: check.unresolved });
+        toast.error("Nothing to import. Every punch is already saved or has no matching active employee.");
+        return;
+      }
+      const ok = await askConfirm({
+        title: `Import ${check.inserted} punches?`,
+        description: [
+          check.skipped ? `${check.skipped} are already saved and will be skipped.` : "",
+          unknownPins.length
+            ? `${check.unresolved.length} will be left out because these device numbers match no active employee: ${unknownPins.slice(0, 15).join(", ")}${unknownPins.length > 15 ? ` and ${unknownPins.length - 15} more` : ""}.`
+            : "Every device number matches an active employee.",
+        ].filter(Boolean).join(" "),
+        confirmLabel: "Import",
+      });
+      if (!ok) return;
+      const json = await send(false);
 
       setImportResult({
         inserted: json.inserted,

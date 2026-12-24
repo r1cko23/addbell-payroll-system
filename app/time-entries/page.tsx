@@ -983,6 +983,10 @@ export default function TimeEntriesPage() {
     setSavingTimeEdit(true);
     try {
       const entry = selectedEntry as TimeEntry & { out_punch_id?: string | null };
+      if (editedClockOut && !entry.out_punch_id) {
+        toast.error("No clock-out punch found for this entry");
+        return;
+      }
 
       if (editedClockIn) {
         const { error: inError } = await supabase
@@ -996,16 +1000,13 @@ export default function TimeEntriesPage() {
       }
 
       if (editedClockOut) {
-        if (!entry.out_punch_id) {
-          toast.error("No clock-out punch found for this entry");
-          return;
-        }
         const { error: outError } = await supabase
           .from("time_entries")
           .update({ punched_at: new Date(editedClockOut).toISOString() })
           .eq("id", entry.out_punch_id);
         if (outError) {
-          toast.error("Failed to update clock-out time");
+          toast.error(editedClockIn ? "The clock-in time was saved, but the clock-out time wasn't. Save again." : "Failed to update clock-out time");
+          await reloadTimeEntries();
           return;
         }
       }
@@ -1199,7 +1200,7 @@ export default function TimeEntriesPage() {
           entry.total_night_diff_hours || 0,
           entry.status,
           entry.employee_notes || "",
-        ].join(",");
+        ].map((value) => `"${String(value).replace(/"/g, '""')}"`).join(",");
       }),
     ].join("\n");
 
@@ -1384,6 +1385,7 @@ export default function TimeEntriesPage() {
             </Button>
             <Button
               onClick={exportToCSV}
+              disabled={loadFailed || loading}
               variant="outline"
               className="w-full sm:w-auto"
             >
@@ -1399,7 +1401,7 @@ export default function TimeEntriesPage() {
             <CardContent className="p-6">
               <VStack gap="2" align="start" className="w-full">
                 <BodySmall>Total Entries</BodySmall>
-                <KpiValue>{stats.total}</KpiValue>
+                <KpiValue>{loadFailed || loading ? "–" : stats.total}</KpiValue>
               </VStack>
             </CardContent>
           </Card>
@@ -1407,7 +1409,7 @@ export default function TimeEntriesPage() {
             <CardContent className="p-6">
               <VStack gap="2" align="start" className="w-full">
                 <BodySmall>Total Hours</BodySmall>
-                <KpiValue>{stats.totalHours.toFixed(1)}h</KpiValue>
+                <KpiValue>{loadFailed || loading ? "–" : `${stats.totalHours.toFixed(1)}h`}</KpiValue>
               </VStack>
             </CardContent>
           </Card>

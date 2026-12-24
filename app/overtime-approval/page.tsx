@@ -852,7 +852,7 @@ export default function OvertimeApprovalPage() {
     if (target) {
       const ok = await askConfirm({
         title: `Approve ${target.employees?.full_name || "this employee"}'s overtime?`,
-        description: `${format(new Date(target.ot_date), "MMM d, yyyy")}, ${creditOvertimeHours(target.total_hours)} hours. After final approval these hours count for pay.`,
+        description: `${format(new Date(target.ot_date), "MMM d, yyyy")}, ${formatTimeRange12h(target.start_time, target.end_time)}, ${creditOvertimeHours(target.total_hours)} hours. After final approval these hours count for pay.`,
         confirmLabel: "Approve",
       });
       if (!ok) return;
@@ -969,7 +969,7 @@ export default function OvertimeApprovalPage() {
     if (target) {
       const ok = await askConfirm({
         title: `Reject ${target.employees?.full_name || "this employee"}'s overtime?`,
-        description: `${format(new Date(target.ot_date), "MMM d, yyyy")}, ${target.total_hours} hours. The employee will see it as rejected and has to file again.`,
+        description: `${format(new Date(target.ot_date), "MMM d, yyyy")}, ${formatTimeRange12h(target.start_time, target.end_time)}, ${creditOvertimeHours(target.total_hours)} hours. The employee will see it as rejected and has to file again.`,
         confirmLabel: "Reject",
         destructive: true,
       });

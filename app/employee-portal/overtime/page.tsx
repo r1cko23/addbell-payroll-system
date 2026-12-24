@@ -9,6 +9,7 @@ import { creditOvertimeHours, OT_MIN_HOURS } from "@/utils/overtime";
 import { useEmployeeSession } from "@/contexts/EmployeeSessionContext";
 import { useSessionQuery } from "@/lib/hooks/useSessionQuery";
 import { bustCache } from "@/lib/cache-client";
+import { cancelPortalRequest } from "@/lib/portal-cancel-request";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,6 +43,7 @@ import {
 import { getManilaDateKeyFromIso } from "@/utils/business-hours";
 import {
   epFormActionButton,
+  epTouchButton,
   epFileInput,
   epFormField,
   epFormGrid,
@@ -165,12 +167,6 @@ export default function OvertimePage() {
       setSelectedCutoffIndex(0);
     }
   }, [otHistory]);
-
-  useEffect(() => {
-    if (otLoadError) {
-      toast.error("Failed to load OT requests");
-    }
-  }, [otLoadError]);
 
   const MAX_FILE_SIZE = 5 * 1024 * 1024;
   const ALLOWED_TYPES = [
@@ -1007,6 +1003,24 @@ export default function OvertimePage() {
                     />
                   )}
 
+                        {req.status === "pending" && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className={cn(epTouchButton, "mt-2")}
+                            onClick={async () => {
+                              if (!employee) return;
+                              const sent = await cancelPortalRequest(
+                                "/api/employee-portal/overtime-requests", employee.id, req.id, "Cancel this overtime request?"
+                              );
+                              if (!sent) return;
+                              await bustCache();
+                              await refreshOtRequests({ force: true });
+                            }}
+                          >
+                            Cancel request
+                          </Button>
+                        )}
                         {req.status === "pending" && !isManagerApproved(req) && (
                           <div className="mt-3 w-full space-y-2 rounded-md border border-dashed border-muted-foreground/30 p-3">
                             <Label

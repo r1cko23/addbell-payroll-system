@@ -206,7 +206,7 @@ export function FundRequestMyRequests({
     return (
       <Card className="border-border/80 bg-card/95">
         <CardContent className="p-8 text-center text-muted-foreground">
-          Link your account to an employee record to view your fund requests.
+          Your sign-in isn't linked to an employee record, so your requests can't be shown. Ask HR to link it.
         </CardContent>
       </Card>
     );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { CaretDown } from "phosphor-react";
 import { cn } from "@/lib/utils";
 import { toSentenceCase } from "@/lib/to-sentence-case";
@@ -28,7 +29,11 @@ export function EmployeeFormSection({
   }, [sectionKey, defaultOpen]);
 
   return (
-    <div className="rounded-lg border bg-card overflow-hidden">
+    <div
+      className="rounded-lg border bg-card overflow-hidden"
+      // A required field in a closed section would block saving without a word, so open it.
+      onInvalidCapture={() => flushSync(() => setOpen(true))}
+    >
       <button
         type="button"
         className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-muted/40 transition-colors"
@@ -49,9 +54,7 @@ export function EmployeeFormSection({
           weight="bold"
         />
       </button>
-      {open ? (
-        <div className="border-t px-4 py-4 space-y-4">{children}</div>
-      ) : null}
+      <div hidden={!open} className="border-t px-4 py-4 space-y-4">{children}</div>
     </div>
   );
 }

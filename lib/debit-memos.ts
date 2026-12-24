@@ -1,9 +1,9 @@
 /**
  * Debit memo queue (GP-HRIS's Debit Memo Queue, one company): every posted payroll run and
  * posted 13th month / SIL / bonus run gets a memo with its BDO lines frozen at post.
- * queued → approved (approver) → awaiting_ref (BDO file made) → confirmed (BDO reference pasted).
- * The approver can void a memo before the file. "prepared" is left from the removed prepare step
- * and is approved the same way as queued. The database enforces all of this (debit_memos_guard); these gates only drive the UI.
+ * queued → awaiting_ref (BDO file made) → confirmed (BDO reference pasted). The approver can void a
+ * memo before the file. "prepared" and "approved" are left from removed steps and act like queued.
+ * The database enforces all of this (debit_memos_guard); these gates only drive the UI.
  */
 
 import * as XLSX from "xlsx-js-style";
@@ -45,8 +45,8 @@ export type DebitMemo = {
 };
 
 export const DEBIT_MEMO_STATUS_LABELS: Record<DebitMemoStatus, string> = {
-  queued: "To approve",
-  prepared: "To approve",
+  queued: "Make BDO file",
+  prepared: "Make BDO file",
   approved: "Make BDO file",
   awaiting_ref: "Waiting for BDO reference",
   confirmed: "Paid",
@@ -55,15 +55,14 @@ export const DEBIT_MEMO_STATUS_LABELS: Record<DebitMemoStatus, string> = {
 
 export type DebitMemoActor = { canAccessSalary: boolean; canApprove: boolean };
 
-export const canApproveDebitMemo = (m: Pick<DebitMemo, "status">, a: DebitMemoActor) =>
-  a.canApprove && (m.status === "queued" || m.status === "prepared");
+const beforeFile = (status: DebitMemoStatus) => status === "queued" || status === "prepared" || status === "approved";
 
 export const canVoidDebitMemo = (m: Pick<DebitMemo, "status">, a: DebitMemoActor) =>
-  a.canApprove && (m.status === "queued" || m.status === "prepared" || m.status === "approved");
+  a.canApprove && beforeFile(m.status);
 
-/** The BDO file is made after approval and can be made again (new date or batch) until confirmed. */
+/** The BDO file is made once the run is posted and can be made again (new date or batch) until confirmed. */
 export const canMakeDebitMemoFile = (m: Pick<DebitMemo, "status" | "record_count">, a: DebitMemoActor) =>
-  a.canAccessSalary && (m.status === "approved" || m.status === "awaiting_ref") && m.record_count > 0;
+  a.canAccessSalary && (beforeFile(m.status) || m.status === "awaiting_ref") && m.record_count > 0;
 
 export const canConfirmDebitMemo = (m: Pick<DebitMemo, "status">, a: DebitMemoActor) =>
   a.canAccessSalary && m.status === "awaiting_ref";
@@ -103,7 +102,7 @@ export function debitMemoWorkbook(
     ["BDO reference", memo.bdo_reference ?? ""],
     [],
     ...(memo.prepared_at ? [["Prepared by", names.preparedBy ?? "", memo.prepared_at.slice(0, 10)]] : []),
-    ["Approved by", names.approvedBy ?? "", memo.approved_at?.slice(0, 10) ?? ""],
+    ...(memo.approved_at ? [["Approved by", names.approvedBy ?? "", memo.approved_at.slice(0, 10)]] : []),
   ];
   const atm = [
     ["Employee ID", "Name", "BDO account", "Amount"],

@@ -254,7 +254,8 @@ Any role in the workflow can reject the request with a reason.
 ### Payout runs and debit memos
 - **13th month and SIL conversion runs, payroll debit memos:** anyone with salary access (admin, upper management, HR or operations manager with `can_access_salary`).
 - **Bonus runs and their debit memos:** admin and upper management only. Hidden from HR and operations managers, own bonus included (`can_see_payout_kind`, migration `20261211180000_bonus_runs_admin_um_only.sql`; the Bonus kind only shows for management on Payout runs).
-- **Approve a debit memo:** admin, upper management, or an operations manager with salary access. There is no prepare step: a posted run goes straight to approval (migration `20261224100000_debit_memo_no_prepare_step.sql`).
+- **Make the BDO file and save the reference:** anyone who can see the memo, right after the run is posted. Debit memos have no approval step (migration `20261224110000_debit_memo_no_approve_step.sql`): weekly payroll is approved before posting, 13th month, SIL and bonus runs are not approved by a second person.
+- **Void a debit memo:** admin, upper management, or an operations manager with salary access, before the BDO file is made.
 
 ---
 

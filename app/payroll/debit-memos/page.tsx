@@ -22,7 +22,6 @@ import { formatCurrency } from "@/utils/format";
 import { canApprovePayroll } from "@/lib/payroll/addbell-cutoff-hub";
 import {
   DEBIT_MEMO_STATUS_LABELS,
-  canApproveDebitMemo,
   canConfirmDebitMemo,
   canMakeDebitMemoFile,
   canVoidDebitMemo,
@@ -36,8 +35,8 @@ const manilaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Man
 
 const STATUS_BADGE: Record<DebitMemo["status"], "pending" | "success" | "outline" | "warning"> = {
   queued: "pending",
-  prepared: "warning",
-  approved: "warning",
+  prepared: "pending",
+  approved: "pending",
   awaiting_ref: "warning",
   confirmed: "success",
   void: "outline",
@@ -173,7 +172,7 @@ export default function DebitMemosPage() {
       <div className={cn("mx-auto w-full max-w-6xl", dbPageWrapper)}>
         <DashboardPageHeader
           title="Debit memos"
-          description="Every posted payroll and payout run lands here. The approver approves it, then make the BDO file and paste BDO's reference."
+          description="Every posted payroll and payout run lands here. Make the BDO file, upload it to BDO, then paste BDO's reference."
           actions={
             <Link href="/payroll" className="text-sm font-medium text-primary hover:underline">
               Back to payroll
@@ -261,20 +260,6 @@ export default function DebitMemosPage() {
             </ul>
 
             <HStack gap="2" className="flex-wrap items-end">
-              {canApproveDebitMemo(selected, actor) && (
-                <Button disabled={busy} 
-                  onClick={async () => {
-                    const ok = await askConfirm({
-                      title: "Approve this debit memo?",
-                      description: `${selected.title}: ${selected.record_count} people, ${formatCurrency(Number(selected.total_amount))}. The BDO file can be made after this.`,
-                      confirmLabel: "Approve",
-                    });
-                    if (ok) void update(selected, { status: "approved" }, "Debit memo approved.");
-                  }}
-                >
-                  Approve
-                </Button>
-              )}
               {canVoidDebitMemo(selected, actor) && (
                 <Button
                   variant="outline"

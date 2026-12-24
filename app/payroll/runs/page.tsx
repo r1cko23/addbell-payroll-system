@@ -447,7 +447,7 @@ export default function PayoutRunsPage() {
               )}
             </HStack>
             {selected.status === "draft" && (
-              <BodySmall className="text-muted-foreground">Posting sends the run to the debit memo queue, where the BDO file is made after approval.</BodySmall>
+              <BodySmall className="text-muted-foreground">Posting sends the run to the debit memo queue, where the BDO file is made. There is no approval after posting.</BodySmall>
             )}
             {bdoSplit && bdoSplit.notInApp > 0 && (
               <BodySmall className="text-muted-foreground">

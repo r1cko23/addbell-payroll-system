@@ -1,7 +1,7 @@
 /**
  * Weekly payroll cutoff steps (GP-HRIS's organic cutoff, for one company):
  * 1. Audit hours (HR) → 2. Build register and submit (HR) → 3. Approve and post (approver)
- * → 4. Debit memo (queue: approve → BDO file → BDO reference).
+ * → 4. Debit memo (queue: BDO file → BDO reference).
  *
  * Run status: draft → processing (built) → submitted → finalized (posted); the approver can
  * return a submitted run to processing with a reason. The database enforces these moves
@@ -183,7 +183,7 @@ function primaryAction(input: AddbellCutoffHubInput, current: AddbellCutoffStepI
       description:
         input.debitMemoStatus === "confirmed"
           ? "Paid: BDO reference saved."
-          : "Posted. Approve the debit memo, make the BDO file, then save BDO's reference.",
+          : "Posted. Make the BDO file, then save BDO's reference.",
       sectionId: "cutoff-downloads",
     };
   }

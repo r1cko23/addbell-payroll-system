@@ -1,7 +1,6 @@
 import * as XLSX from "xlsx";
 import {
   DEBIT_MEMO_STATUS_LABELS,
-  canApproveDebitMemo,
   canConfirmDebitMemo,
   canMakeDebitMemoFile,
   canVoidDebitMemo,
@@ -28,17 +27,6 @@ const memo = (over: Partial<DebitMemo> = {}): DebitMemo => ({
 });
 
 describe("debit memo steps", () => {
-  test("the approver approves a new memo directly, with no prepare step", () => {
-    expect(canApproveDebitMemo(memo(), carizza)).toBe(true);
-    expect(canApproveDebitMemo(memo(), melanie)).toBe(false);
-    // Memos marked prepared before that step was removed, including by the approver.
-    expect(canApproveDebitMemo(memo({ status: "prepared", prepared_by: "car" }), carizza)).toBe(true);
-    for (const status of ["approved", "awaiting_ref", "confirmed", "void"] as const) {
-      expect(canApproveDebitMemo(memo({ status }), carizza)).toBe(false);
-    }
-    expect(DEBIT_MEMO_STATUS_LABELS.queued).toBe("To approve");
-  });
-
   test("the approver can void until the BDO file is made", () => {
     expect(canVoidDebitMemo(memo(), carizza)).toBe(true);
     expect(canVoidDebitMemo(memo(), melanie)).toBe(false);
@@ -46,12 +34,18 @@ describe("debit memo steps", () => {
     expect(canVoidDebitMemo(memo({ status: "awaiting_ref" }), carizza)).toBe(false);
   });
 
-  test("BDO file after approval (again until confirmed); reference confirms", () => {
-    expect(canMakeDebitMemoFile(memo(), carizza)).toBe(false);
-    expect(canMakeDebitMemoFile(memo({ status: "prepared" }), melanie)).toBe(false);
-    expect(canMakeDebitMemoFile(memo({ status: "approved" }), melanie)).toBe(true);
+  test("BDO file right after posting (again until confirmed); reference confirms", () => {
+    // "prepared" and "approved" are left from the removed steps and act like a new memo.
+    for (const status of ["queued", "prepared", "approved"] as const) {
+      expect(canMakeDebitMemoFile(memo({ status }), melanie)).toBe(true);
+      expect(DEBIT_MEMO_STATUS_LABELS[status]).toBe("Make BDO file");
+    }
     expect(canMakeDebitMemoFile(memo({ status: "awaiting_ref" }), melanie)).toBe(true);
-    expect(canMakeDebitMemoFile(memo({ status: "approved", record_count: 0 }), melanie)).toBe(false);
+    expect(canMakeDebitMemoFile(memo({ status: "confirmed" }), melanie)).toBe(false);
+    expect(canMakeDebitMemoFile(memo({ status: "void" }), melanie)).toBe(false);
+    expect(canMakeDebitMemoFile(memo({ record_count: 0 }), melanie)).toBe(false);
+    expect(canMakeDebitMemoFile(memo(), { canAccessSalary: false, canApprove: false })).toBe(false);
+    expect(canConfirmDebitMemo(memo(), melanie)).toBe(false);
     expect(canConfirmDebitMemo(memo({ status: "awaiting_ref" }), melanie)).toBe(true);
     expect(canConfirmDebitMemo(memo({ status: "confirmed" }), melanie)).toBe(false);
   });
@@ -65,11 +59,11 @@ describe("debit memo files", () => {
   });
 
   test("workbook has SUMMARY with totals and ATM with one row per person", () => {
-    const wb = debitMemoWorkbook(memo(), { approvedBy: "Carizza Leonardo" });
+    const wb = debitMemoWorkbook(memo(), {});
     expect(wb.SheetNames).toEqual(["SUMMARY", "ATM"]);
     const summary = XLSX.utils.sheet_to_json<any[]>(wb.Sheets.SUMMARY, { header: 1 });
     expect(summary.find((r) => r[0] === "Total")).toEqual(["Total", 5, 21200.5]);
-    expect(summary.some((r) => r[0] === "Prepared by")).toBe(false);
+    expect(summary.some((r) => r[0] === "Prepared by" || r[0] === "Approved by")).toBe(false);
     const atm = XLSX.utils.sheet_to_json<any[]>(wb.Sheets.ATM, { header: 1 });
     expect(atm).toHaveLength(4);
 

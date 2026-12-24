@@ -1,9 +1,9 @@
 /**
  * Debit memo queue (GP-HRIS's Debit Memo Queue, one company): every posted payroll run and
  * posted 13th month / SIL / bonus run gets a memo with its BDO lines frozen at post.
- * queued → prepared (HR) → approved (approver; not the preparer unless admin or upper management) → awaiting_ref (BDO file made)
- * → confirmed (BDO reference pasted). The approver can return a prepared memo or void it before
- * the file. The database enforces all of this (debit_memos_guard); these gates only drive the UI.
+ * queued → approved (approver) → awaiting_ref (BDO file made) → confirmed (BDO reference pasted).
+ * The approver can void a memo before the file. "prepared" is left from the removed prepare step
+ * and is approved the same way as queued. The database enforces all of this (debit_memos_guard); these gates only drive the UI.
  */
 
 import * as XLSX from "xlsx-js-style";
@@ -45,7 +45,7 @@ export type DebitMemo = {
 };
 
 export const DEBIT_MEMO_STATUS_LABELS: Record<DebitMemoStatus, string> = {
-  queued: "To prepare",
+  queued: "To approve",
   prepared: "To approve",
   approved: "Make BDO file",
   awaiting_ref: "Waiting for BDO reference",
@@ -53,17 +53,10 @@ export const DEBIT_MEMO_STATUS_LABELS: Record<DebitMemoStatus, string> = {
   void: "Void",
 };
 
-/** canApproveOwn: admin and upper management may approve a memo they prepared. */
-export type DebitMemoActor = { userId: string; canAccessSalary: boolean; canApprove: boolean; canApproveOwn?: boolean };
+export type DebitMemoActor = { canAccessSalary: boolean; canApprove: boolean };
 
-export const canPrepareDebitMemo = (m: Pick<DebitMemo, "status">, a: DebitMemoActor) =>
-  a.canAccessSalary && m.status === "queued";
-
-export const canApproveDebitMemo = (m: Pick<DebitMemo, "status" | "prepared_by">, a: DebitMemoActor) =>
-  a.canApprove && m.status === "prepared" && (m.prepared_by !== a.userId || Boolean(a.canApproveOwn));
-
-export const canReturnDebitMemo = (m: Pick<DebitMemo, "status">, a: DebitMemoActor) =>
-  a.canApprove && m.status === "prepared";
+export const canApproveDebitMemo = (m: Pick<DebitMemo, "status">, a: DebitMemoActor) =>
+  a.canApprove && (m.status === "queued" || m.status === "prepared");
 
 export const canVoidDebitMemo = (m: Pick<DebitMemo, "status">, a: DebitMemoActor) =>
   a.canApprove && (m.status === "queued" || m.status === "prepared" || m.status === "approved");
@@ -109,7 +102,7 @@ export function debitMemoWorkbook(
     ["Upload date", memo.upload_date ?? ""],
     ["BDO reference", memo.bdo_reference ?? ""],
     [],
-    ["Prepared by", names.preparedBy ?? "", memo.prepared_at?.slice(0, 10) ?? ""],
+    ...(memo.prepared_at ? [["Prepared by", names.preparedBy ?? "", memo.prepared_at.slice(0, 10)]] : []),
     ["Approved by", names.approvedBy ?? "", memo.approved_at?.slice(0, 10) ?? ""],
   ];
   const atm = [

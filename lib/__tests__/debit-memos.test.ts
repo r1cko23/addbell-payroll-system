@@ -1,18 +1,17 @@
 import * as XLSX from "xlsx";
 import {
+  DEBIT_MEMO_STATUS_LABELS,
   canApproveDebitMemo,
   canConfirmDebitMemo,
   canMakeDebitMemoFile,
-  canPrepareDebitMemo,
-  canReturnDebitMemo,
   canVoidDebitMemo,
   debitMemoBdoFile,
   debitMemoWorkbook,
   type DebitMemo,
 } from "@/lib/debit-memos";
 
-const melanie = { userId: "mel", canAccessSalary: true, canApprove: false };
-const carizza = { userId: "car", canAccessSalary: true, canApprove: true };
+const melanie = { canAccessSalary: true, canApprove: false };
+const carizza = { canAccessSalary: true, canApprove: true };
 
 const memo = (over: Partial<DebitMemo> = {}): DebitMemo => ({
   id: "m", source: "payroll", payroll_run_id: "r", payout_run_id: null, title: "Payroll Dec 1 – Dec 7, 2026",
@@ -29,22 +28,26 @@ const memo = (over: Partial<DebitMemo> = {}): DebitMemo => ({
 });
 
 describe("debit memo steps", () => {
-  test("HR prepares, the approver (not the preparer) approves, returns or voids", () => {
-    expect(canPrepareDebitMemo(memo(), melanie)).toBe(true);
-    const prepared = memo({ status: "prepared", prepared_by: "mel" });
-    expect(canApproveDebitMemo(prepared, melanie)).toBe(false);
-    expect(canApproveDebitMemo(prepared, carizza)).toBe(true);
-    expect(canApproveDebitMemo(memo({ status: "prepared", prepared_by: "car" }), carizza)).toBe(false);
-    // Admin and upper management may approve a memo they prepared themselves.
-    const admin = { userId: "adm", canAccessSalary: true, canApprove: true, canApproveOwn: true };
-    expect(canApproveDebitMemo(memo({ status: "prepared", prepared_by: "adm" }), admin)).toBe(true);
-    expect(canApproveDebitMemo(memo({ status: "queued", prepared_by: "adm" }), admin)).toBe(false);
-    expect(canReturnDebitMemo(prepared, carizza)).toBe(true);
+  test("the approver approves a new memo directly, with no prepare step", () => {
+    expect(canApproveDebitMemo(memo(), carizza)).toBe(true);
+    expect(canApproveDebitMemo(memo(), melanie)).toBe(false);
+    // Memos marked prepared before that step was removed, including by the approver.
+    expect(canApproveDebitMemo(memo({ status: "prepared", prepared_by: "car" }), carizza)).toBe(true);
+    for (const status of ["approved", "awaiting_ref", "confirmed", "void"] as const) {
+      expect(canApproveDebitMemo(memo({ status }), carizza)).toBe(false);
+    }
+    expect(DEBIT_MEMO_STATUS_LABELS.queued).toBe("To approve");
+  });
+
+  test("the approver can void until the BDO file is made", () => {
+    expect(canVoidDebitMemo(memo(), carizza)).toBe(true);
+    expect(canVoidDebitMemo(memo(), melanie)).toBe(false);
     expect(canVoidDebitMemo(memo({ status: "approved" }), carizza)).toBe(true);
     expect(canVoidDebitMemo(memo({ status: "awaiting_ref" }), carizza)).toBe(false);
   });
 
   test("BDO file after approval (again until confirmed); reference confirms", () => {
+    expect(canMakeDebitMemoFile(memo(), carizza)).toBe(false);
     expect(canMakeDebitMemoFile(memo({ status: "prepared" }), melanie)).toBe(false);
     expect(canMakeDebitMemoFile(memo({ status: "approved" }), melanie)).toBe(true);
     expect(canMakeDebitMemoFile(memo({ status: "awaiting_ref" }), melanie)).toBe(true);
@@ -62,11 +65,16 @@ describe("debit memo files", () => {
   });
 
   test("workbook has SUMMARY with totals and ATM with one row per person", () => {
-    const wb = debitMemoWorkbook(memo(), { preparedBy: "Melanie Sapinoso" });
+    const wb = debitMemoWorkbook(memo(), { approvedBy: "Carizza Leonardo" });
     expect(wb.SheetNames).toEqual(["SUMMARY", "ATM"]);
     const summary = XLSX.utils.sheet_to_json<any[]>(wb.Sheets.SUMMARY, { header: 1 });
     expect(summary.find((r) => r[0] === "Total")).toEqual(["Total", 5, 21200.5]);
+    expect(summary.some((r) => r[0] === "Prepared by")).toBe(false);
     const atm = XLSX.utils.sheet_to_json<any[]>(wb.Sheets.ATM, { header: 1 });
     expect(atm).toHaveLength(4);
+
+    const old = debitMemoWorkbook(memo({ prepared_by: "mel", prepared_at: "2026-12-11" }), { preparedBy: "Melanie Sapinoso" });
+    const oldSummary = XLSX.utils.sheet_to_json<any[]>(old.Sheets.SUMMARY, { header: 1 });
+    expect(oldSummary.find((r) => r[0] === "Prepared by")).toEqual(["Prepared by", "Melanie Sapinoso", "2026-12-11"]);
   });
 });

@@ -7,7 +7,6 @@ import * as XLSX from "xlsx-js-style";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { useUserRole } from "@/lib/hooks/useUserRole";
-import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { DashboardPageHeader } from "@/components/dashboard/DashboardPageHeader";
 import { CardSection } from "@/components/ui/card-section";
@@ -26,8 +25,6 @@ import {
   canApproveDebitMemo,
   canConfirmDebitMemo,
   canMakeDebitMemoFile,
-  canPrepareDebitMemo,
-  canReturnDebitMemo,
   canVoidDebitMemo,
   debitMemoBdoFile,
   debitMemoWorkbook,
@@ -59,15 +56,12 @@ export default function DebitMemosPage() {
   const supabase = useMemo(() => createClient(), []);
   const searchParams = useSearchParams();
   const { role, canAccessSalaryInfo, loading: roleLoading } = useUserRole();
-  const { user } = useCurrentUser();
   const actor = useMemo(
     () => ({
-      userId: user?.id ?? "",
       canAccessSalary: canAccessSalaryInfo,
       canApprove: canApprovePayroll(role, canAccessSalaryInfo),
-      canApproveOwn: role === "admin" || role === "upper_management",
     }),
-    [user?.id, role, canAccessSalaryInfo]
+    [role, canAccessSalaryInfo]
   );
 
   const [memos, setMemos] = useState<DebitMemo[] | null>(null);
@@ -179,7 +173,7 @@ export default function DebitMemosPage() {
       <div className={cn("mx-auto w-full max-w-6xl", dbPageWrapper)}>
         <DashboardPageHeader
           title="Debit memos"
-          description="Every posted payroll and payout run lands here. HR prepares, the approver approves, then make the BDO file and paste BDO's reference."
+          description="Every posted payroll and payout run lands here. The approver approves it, then make the BDO file and paste BDO's reference."
           actions={
             <Link href="/payroll" className="text-sm font-medium text-primary hover:underline">
               Back to payroll
@@ -246,9 +240,6 @@ export default function DebitMemosPage() {
           >
             <ul className="space-y-1 text-sm text-muted-foreground">
               {selected.prepared_at && <li>Prepared by {who(selected.prepared_by)} on {selected.prepared_at.slice(0, 10)}</li>}
-              {selected.return_reason && selected.status === "queued" && (
-                <li className="text-foreground">Returned: {selected.return_reason}</li>
-              )}
               {selected.approved_at && <li>Approved by {who(selected.approved_by)} on {selected.approved_at.slice(0, 10)}</li>}
               {selected.file_name && (
                 <li>
@@ -270,35 +261,18 @@ export default function DebitMemosPage() {
             </ul>
 
             <HStack gap="2" className="flex-wrap items-end">
-              {canPrepareDebitMemo(selected, actor) && (
-                <Button disabled={busy} onClick={() => update(selected, { status: "prepared" }, "Prepared. Sent to the approver.")}>
-                  Mark prepared
-                </Button>
-              )}
               {canApproveDebitMemo(selected, actor) && (
                 <Button disabled={busy} 
                   onClick={async () => {
                     const ok = await askConfirm({
                       title: "Approve this debit memo?",
-                      description: `${selected.title}: ${selected.record_count} people, ${formatCurrency(Number(selected.total_amount))}. HR can make the BDO file after this.`,
+                      description: `${selected.title}: ${selected.record_count} people, ${formatCurrency(Number(selected.total_amount))}. The BDO file can be made after this.`,
                       confirmLabel: "Approve",
                     });
                     if (ok) void update(selected, { status: "approved" }, "Debit memo approved.");
                   }}
                 >
                   Approve
-                </Button>
-              )}
-              {canReturnDebitMemo(selected, actor) && (
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={async () => {
-                    const reason = await askText({ title: "Return this debit memo?", label: "Reason (HR will see this)", confirmLabel: "Return" });
-                    if (reason) void update(selected, { status: "queued", return_reason: reason }, "Returned to HR.");
-                  }}
-                >
-                  Return
                 </Button>
               )}
               {canVoidDebitMemo(selected, actor) && (
@@ -356,10 +330,6 @@ export default function DebitMemosPage() {
                 Download debit memo
               </Button>
             </HStack>
-            {selected.status === "prepared" && selected.prepared_by === actor.userId && actor.canApprove && !actor.canApproveOwn && (
-              <BodySmall className="text-muted-foreground">You prepared this one, so someone else has to approve it.</BodySmall>
-            )}
-
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>

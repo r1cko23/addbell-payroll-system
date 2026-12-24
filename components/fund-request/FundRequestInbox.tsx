@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/components/ui/load-error";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -348,6 +349,7 @@ export function FundRequestInbox({
   const {
     data: listData,
     loading: listLoading,
+    error: listError,
     refresh: refreshList,
   } = useSessionQuery<FundRequestListResponse>(
     listCache?.key ?? null,
@@ -774,16 +776,19 @@ export function FundRequestInbox({
       .select("id");
     const error = updateError ?? (changed?.length ? null : new Error("This request changed since you opened it. The list has been refreshed."));
     setActingId(null);
-    setPendingDisposal(null);
-    setRejectReason("");
-    setReturnCorrectionInput({ fields: [], otherReason: "" });
     if (error) {
+      // Keep the typed reason so it can be sent again.
       toast.error(
         action === "return"
-          ? "Failed to return request to purchasing"
-          : "Failed to reject"
+          ? "Couldn't return the request to purchasing"
+          : "Couldn't reject the request",
+        { description: error.message }
       );
+      if (!updateError) await refreshInbox({ force: true });
     } else {
+      setPendingDisposal(null);
+      setRejectReason("");
+      setReturnCorrectionInput({ fields: [], otherReason: "" });
       toast.success(
         action === "return"
           ? returnToOperationsManager
@@ -834,6 +839,18 @@ export function FundRequestInbox({
 
   const detailHref = (id: string) =>
     `${detailHrefBase}/${id}${detailHrefBase === "/fund-request" ? "?tab=inbox" : ""}`;
+
+  if (listError && !listData) {
+    return (
+      <Card>
+        <LoadError
+          what="the fund requests"
+          note="There may be some waiting for you. Try again to see them."
+          onRetry={() => refreshList({ force: true })}
+        />
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -997,7 +1014,10 @@ export function FundRequestInbox({
             setReturnCorrectionInput({ fields: [], otherReason: "" });
             setPendingDisposal({ id, action: "return" });
           }}
-          onStartReject={(id) => setPendingDisposal({ id, action: "reject" })}
+          onStartReject={(id) => {
+            setRejectReason("");
+            setPendingDisposal({ id, action: "reject" });
+          }}
           onCancelDisposal={() => {
             setPendingDisposal(null);
             setRejectReason("");

@@ -1,6 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { LoadError } from "@/components/ui/load-error";
+import { askConfirm } from "@/components/ui/confirm-dialog";
+import { PendingOtherWeeks } from "@/components/approval/PendingOtherWeeks";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -209,6 +212,15 @@ function leaveStatusClass(status: LeaveRequest["status"]): string {
   return approvalCancelledStatusBadgeClass;
 }
 
+function leaveDatesLabel(request: LeaveRequest): string {
+  const dates = request.selected_dates ?? [];
+  if (dates.length === 1) return format(new Date(dates[0]), "MMM dd, yyyy");
+  if (dates.length > 1) {
+    return `${dates.length} dates: ${dates.map((d) => format(new Date(d), "MMM dd")).join(", ")}`;
+  }
+  return `${format(new Date(request.start_date), "MMM dd")} - ${format(new Date(request.end_date), "MMM dd, yyyy")}`;
+}
+
 export default function LeaveApprovalPage() {
   const supabase = createClient();
   const router = useRouter();
@@ -255,11 +267,15 @@ export default function LeaveApprovalPage() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedEmployee, setSelectedEmployee] = useState<string>("all");
   const [selectedWeek, setSelectedWeek] = useState(new Date());
+  const [groupsFailed, setGroupsFailed] = useState(false);
+  // A link opens its request once; without this, changing the week jumps back to it.
+  const linkedRequest = useRef<{ id: string; opened: boolean } | null>(null);
   const [selectedRequest, setSelectedRequest] = useState<LeaveRequest | null>(
     null
   );
   const [rejectionReason, setRejectionReason] = useState("");
   const [notes, setNotes] = useState("");
+  const [acting, setActing] = useState(false);
   const [userRole, setUserRole] = useState<string>("");
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [downloadingDocId, setDownloadingDocId] = useState<string | null>(null);
@@ -388,6 +404,7 @@ export default function LeaveApprovalPage() {
   const {
     data: leaveListData,
     loading: leaveQueryLoading,
+    error: leaveError,
     refresh: refreshLeaveList,
   } = useSessionQuery<LeaveApprovalListResponse>(leaveListKey, leaveListUrl, {
     enabled: Boolean(leaveListKey),
@@ -395,6 +412,17 @@ export default function LeaveApprovalPage() {
   });
 
   const loading = leaveQueryLoading && !leaveListData;
+
+  // Everything still pending, whatever the week on screen.
+  const {
+    data: waitingData,
+    error: waitingError,
+    refresh: refreshWaiting,
+  } = useSessionQuery<LeaveApprovalListResponse>(
+    currentUserId && normalizedRole && canManageLeave ? `leave-approval-waiting:${currentUserId}` : null,
+    "/api/leave-approval?date_from=2000-01-01&date_to=2999-12-31&status=waiting",
+    { enabled: Boolean(currentUserId && normalizedRole && canManageLeave), pollEpochMs: FREE_TIER_POLL_EPOCH_MS }
+  );
 
   const base64ToBlob = (base64: string, type: string) => {
     const byteCharacters = atob(base64);
@@ -441,6 +469,7 @@ export default function LeaveApprovalPage() {
       groupsRes = await supabase.from("overtime_groups").select("id, name");
     }
 
+    setGroupsFailed(Boolean(employeesRes.error || groupsRes.error));
     if (employeesRes.error || groupsRes.error) {
       setEmployeeGroupNameByEmployeeId({});
       return;
@@ -684,6 +713,32 @@ export default function LeaveApprovalPage() {
   }
 
   async function handleApprove(request: LeaveRequest, level: "manager" | "hr") {
+    if (acting) return;
+    const credits = request.employees?.sil_credits;
+    const short =
+      normalizeLeaveTypeLabel(request.leave_type) === "SIL" &&
+      credits != null &&
+      credits < request.total_days;
+    const ok = await askConfirm({
+      title: `Approve ${request.employees?.full_name || "this employee"}'s leave?`,
+      description: `${normalizeLeaveTypeLabel(request.leave_type)}, ${leaveDatesLabel(request)} (${request.total_days} ${request.total_days === 1 ? "day" : "days"}).${
+        short ? ` They have only ${credits} SIL ${credits === 1 ? "credit" : "credits"} left.` : ""
+      }`,
+      confirmLabel: "Approve",
+    });
+    if (!ok) return;
+    setActing(true);
+    try {
+      await approveLeave(request, level);
+    } catch (error) {
+      console.error("Error approving request:", error);
+      toast.error("Couldn't approve the request. Check your connection and try again.");
+    } finally {
+      setActing(false);
+    }
+  }
+
+  async function approveLeave(request: LeaveRequest, level: "manager" | "hr") {
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -775,11 +830,24 @@ export default function LeaveApprovalPage() {
       }
     );
     await bustCache();
-    await refreshLeaveList({ force: true });
+    await Promise.all([refreshLeaveList({ force: true }), refreshWaiting({ force: true })]);
     closeRequestModal();
   }
 
   async function handleReject(requestId: string) {
+    if (acting) return;
+    setActing(true);
+    try {
+      await rejectLeave(requestId);
+    } catch (error) {
+      console.error("Error rejecting request:", error);
+      toast.error("Couldn't reject the request. Check your connection and try again.");
+    } finally {
+      setActing(false);
+    }
+  }
+
+  async function rejectLeave(requestId: string) {
     if (!rejectionReason.trim()) {
       toast.error("Rejection reason required", {
         description: "Please provide a reason for rejecting this leave request",
@@ -823,7 +891,7 @@ export default function LeaveApprovalPage() {
       description: `${employeeName}'s ${normalizeLeaveTypeLabel(request?.leave_type || "LWOP")} request has been declined`,
     });
     await bustCache();
-    await refreshLeaveList({ force: true });
+    await Promise.all([refreshLeaveList({ force: true }), refreshWaiting({ force: true })]);
     closeRequestModal();
   }
 
@@ -849,11 +917,15 @@ export default function LeaveApprovalPage() {
     const canActOn = (request: LeaveRequest) => getApprovalLevel(request) !== null;
     const requestId = searchParams.get("requestId");
     if (requestId) {
+      const linked = linkedRequest.current?.id === requestId ? linkedRequest.current : null;
+      if (linked?.opened) return;
       const match = requests.find((r) => r.id === requestId);
       if (match) {
+        linkedRequest.current = { id: requestId, opened: true };
         setSelectedRequest(match);
         return;
       }
+      if (linked) return;
       void (async () => {
         const { data, error } = await supabase
           .from("leave_requests")
@@ -861,6 +933,7 @@ export default function LeaveApprovalPage() {
           .eq("id", requestId)
           .maybeSingle();
         if (!error && data) {
+          linkedRequest.current = { id: requestId, opened: false };
           setSelectedRequest(data as LeaveRequest);
           if (data.start_date) {
             setSelectedWeek(new Date(data.start_date));
@@ -990,13 +1063,27 @@ export default function LeaveApprovalPage() {
         />
 
         {/* Stats */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4 w-full items-stretch">
-          <MetricCard label="Total" value={stats.total} />
-          <MetricCard label="Pending" value={stats.pending} />
-          <MetricCard label="Manager approved" value={stats.approvedByManager} />
-          <MetricCard label="HR approved" value={stats.approvedByHR} />
-          <MetricCard label="Rejected" value={stats.rejected} />
+        <div hidden={Boolean(leaveError && !leaveListData)} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4 w-full items-stretch">
+          <MetricCard label="Total" value={loading ? "–" : stats.total} />
+          <MetricCard label="Pending" value={loading ? "–" : stats.pending} />
+          <MetricCard label="Manager approved" value={loading ? "–" : stats.approvedByManager} />
+          <MetricCard label="HR approved" value={loading ? "–" : stats.approvedByHR} />
+          <MetricCard label="Rejected" value={loading ? "–" : stats.rejected} />
         </div>
+
+        <PendingOtherWeeks
+          items={(waitingData?.requests ?? [])
+            .filter((request) => getApprovalLevel(request) !== null)
+            .map((request) => ({ start: request.start_date, end: request.end_date }))}
+          week={{ start: weekStartStr, end: weekEndStr }}
+          failed={groupsFailed || Boolean(waitingError && !waitingData)}
+          onRetry={() => Promise.all([loadEmployeeGroupMap(), refreshWaiting({ force: true })])}
+          onGo={(date) => {
+            setStatusFilter("all");
+            setSelectedEmployee("all");
+            setSelectedWeek(date);
+          }}
+        />
 
         {/* Filters */}
         <Card className="w-full">
@@ -1094,6 +1181,14 @@ export default function LeaveApprovalPage() {
               className="animate-spin text-primary"
             />
           </div>
+        ) : leaveError && !leaveListData ? (
+          <Card>
+            <LoadError
+              what="the leave requests"
+              note="There may be some waiting for you. Try again to see them."
+              onRetry={() => refreshLeaveList({ force: true })}
+            />
+          </Card>
         ) : requests.length === 0 ? (
           <Card>
             <CardContent className="p-12 text-center">
@@ -1103,7 +1198,7 @@ export default function LeaveApprovalPage() {
                   size={IconSizes.xl}
                   className="text-muted-foreground"
                 />
-                <BodySmall>No requests found</BodySmall>
+                <BodySmall>{statusFilter === "all" ? "No requests for this week." : "No requests with this status for this week. Choose All Status to see the rest."}</BodySmall>
               </VStack>
             </CardContent>
           </Card>
@@ -1166,34 +1261,7 @@ export default function LeaveApprovalPage() {
                       >
                         <HStack gap="1" align="center">
                           <Icon name="CalendarBlank" size={IconSizes.sm} />
-                          {request.selected_dates &&
-                          request.selected_dates.length > 0 ? (
-                            // Show individual dates if available
-                            request.selected_dates.length === 1 ? (
-                              format(
-                                new Date(request.selected_dates[0]),
-                                "MMM dd, yyyy"
-                              )
-                            ) : (
-                              `${
-                                request.selected_dates.length
-                              } dates: ${request.selected_dates
-                                .slice(0, 3)
-                                .map((d) => format(new Date(d), "MMM dd"))
-                                .join(", ")}${
-                                request.selected_dates.length > 3 ? "..." : ""
-                              }`
-                            )
-                          ) : (
-                            // Fallback to date range
-                            <>
-                              {format(new Date(request.start_date), "MMM dd")} -{" "}
-                              {format(
-                                new Date(request.end_date),
-                                "MMM dd, yyyy"
-                              )}
-                            </>
-                          )}
+                          {leaveDatesLabel(request)}
                         </HStack>
                         <span className="font-semibold text-primary">
                           {request.total_days}{" "}
@@ -1202,6 +1270,9 @@ export default function LeaveApprovalPage() {
                         {normalizeLeaveTypeLabel(request.leave_type) === "SIL" && request.employees && (
                           <Caption>
                             Available SIL Credits: {request.employees.sil_credits} (Allotted: 5)
+                            {["pending", "approved_by_pm", "approved_by_manager"].includes(request.status) && request.employees.sil_credits < request.total_days ? (
+                              <span className="ml-1 font-semibold text-destructive">Not enough for this request</span>
+                            ) : null}
                           </Caption>
                         )}
                       </HStack>
@@ -1249,6 +1320,7 @@ export default function LeaveApprovalPage() {
                         </Button>
                         <Button
                           className={dbHeaderButton}
+                          disabled={acting}
                           onClick={() => {
                             const approvalLevel = getApprovalLevel(request);
                             if (!approvalLevel) return;
@@ -1565,13 +1637,14 @@ export default function LeaveApprovalPage() {
                           variant="destructive"
                           className={dbHeaderButton}
                           onClick={() => handleReject(selectedRequest.id)}
-                          disabled={!rejectionReason.trim()}
+                          disabled={acting || !rejectionReason.trim()}
                         >
                           <Icon name="X" size={IconSizes.sm} />
                           Reject
                         </Button>
                         <Button
                           className={dbHeaderButton}
+                          disabled={acting}
                           onClick={() => {
                             const approvalLevel = getApprovalLevel(selectedRequest);
                             if (!approvalLevel) return;

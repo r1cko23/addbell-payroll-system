@@ -42,7 +42,9 @@ export async function GET(req: NextRequest) {
         .order("created_at", { ascending: false });
 
       if (status !== "all") {
-        if (status === "approved_by_pm") {
+        if (status === "waiting") {
+          query = query.in("status", ["pending", "approved_by_pm", "approved_by_manager"]);
+        } else if (status === "approved_by_pm") {
           query = query.in("status", ["approved_by_pm", "approved_by_manager"]);
         } else {
           query = query.eq("status", status);

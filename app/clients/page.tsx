@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/components/ui/load-error";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useClients } from "@/lib/hooks/useClients";
@@ -104,6 +105,7 @@ export default function ClientsPage() {
   const [businessUnitSubCompany, setBusinessUnitSubCompany] = useState("");
   const [tin, setTin] = useState("");
   const [isActive, setIsActive] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (isError) {
@@ -150,6 +152,7 @@ export default function ClientsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
 
     if (!clientCode.trim() || !clientName.trim()) {
       toast.error("PO code and name are required");
@@ -164,6 +167,7 @@ export default function ClientsPage() {
       return;
     }
 
+    setSaving(true);
     try {
       const payload = {
         client_code: clientCode.trim(),
@@ -200,6 +204,8 @@ export default function ClientsPage() {
     } catch (error: any) {
       toast.error(error.message || "Failed to save client");
       console.error(error);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -383,8 +389,8 @@ export default function ClientsPage() {
                   <Button type="button" variant="outline" onClick={handleCloseDialog}>
                     Cancel
                   </Button>
-                  <Button type="submit">
-                    {editingClient ? "Update" : "Create"}
+                  <Button type="submit" disabled={saving}>
+                    {saving ? "Saving..." : editingClient ? "Update" : "Create"}
                   </Button>
                 </DialogFooter>
               </form>
@@ -420,6 +426,8 @@ export default function ClientsPage() {
         <CardContent className="p-0">
           {loading ? (
             <div className="p-8 text-center text-muted-foreground">Loading...</div>
+          ) : isError && clients.length === 0 ? (
+            <LoadError what="the clients" onRetry={refresh} />
           ) : filteredClients.length === 0 ? (
             <div className="p-8 text-center text-muted-foreground">
               {searchTerm || statusFilter !== "all" ? "No clients match your filters." : "No clients yet."}

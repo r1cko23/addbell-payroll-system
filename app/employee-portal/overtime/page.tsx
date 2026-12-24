@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/components/ui/load-error";
 import { useEffect, useMemo, useState } from "react";
 import { format, parse } from "date-fns";
 import { toast } from "sonner";
@@ -403,91 +404,102 @@ export default function OvertimePage() {
     setSubmitting(true);
     setDocError(null);
 
-    let documentPayload:
-      | {
-          file_name: string;
-          file_type: string;
-          file_size: number;
-          file_base64: string;
+    try {
+      let documentPayload:
+        | {
+            file_name: string;
+            file_type: string;
+            file_size: number;
+            file_base64: string;
+          }
+        | null = null;
+      if (supportingDoc) {
+        const base64 = await fileToBase64(supportingDoc).catch(() => null);
+        if (!base64) {
+          toast.error("Couldn't read the attached file, so your request was not sent. Choose the file again.");
+          return;
         }
-      | null = null;
-    if (supportingDoc) {
-      const base64 = await fileToBase64(supportingDoc);
-      documentPayload = {
-        file_name: supportingDoc.name,
-        file_type: resolveMimeType(supportingDoc),
-        file_size: supportingDoc.size,
-        file_base64: base64,
-      };
-    }
-
-    const createResponse = await fetch("/api/employee-portal/overtime-requests", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        employee_id: employee.id,
-        ot_date: formData.ot_date,
-        end_date: formData.end_date || calculatedEndDate || null,
-        start_time: formData.start_time,
-        end_time: formData.end_time,
-        total_hours: submittedHours,
-        reason: formData.reason.trim(),
-        bundy_in_punch_id: bundySelection?.in_punch_id ?? null,
-        bundy_out_punch_id: bundySelection?.out_punch_id ?? null,
-        document: documentPayload,
-      }),
-    });
-    const createPayload = await createResponse.json();
-
-    if (!createResponse.ok) {
-      console.error("Error filing OT", createPayload);
-      toast.error(createPayload?.error || "Failed to submit OT request");
-    } else {
-      // Determine if OT spans midnight
-      const startTimeOnly = new Date(`2000-01-01T${formData.start_time}:00`);
-      const endTimeOnly = new Date(`2000-01-01T${formData.end_time}:00`);
-      const spansMidnight = endTimeOnly.getTime() <= startTimeOnly.getTime();
-      const actualEndDate =
-        formData.end_date ||
-        (spansMidnight
-          ? (() => {
-              const d = new Date(formData.ot_date);
-              d.setDate(d.getDate() + 1);
-              return d.toISOString().split("T")[0];
-            })()
-          : formData.ot_date);
-
-      const dateRange =
-        spansMidnight ||
-        (formData.end_date && formData.end_date !== formData.ot_date)
-          ? `${formatPHTime(
-              new Date(formData.ot_date),
-              "MMM d"
-            )} - ${formatPHTime(new Date(actualEndDate), "MMM d, yyyy")}`
-          : formatPHTime(new Date(formData.ot_date), "MMM d, yyyy");
-
-      if (createPayload?.warning) {
-        toast.warning(createPayload.warning, {
-          description: `Date: ${dateRange} • ${submittedHours.toFixed(2)} hours`,
-        });
-      } else {
-        toast.success("Overtime request submitted successfully!", {
-          description: `Date: ${dateRange} • ${submittedHours.toFixed(2)} hours`,
-        });
+        documentPayload = {
+          file_name: supportingDoc.name,
+          file_type: resolveMimeType(supportingDoc),
+          file_size: supportingDoc.size,
+          file_base64: base64,
+        };
       }
-      setFormData({
-        ot_date: "",
-        end_date: "",
-        start_time: "",
-        end_time: "",
-        reason: "",
+
+      const createResponse = await fetch("/api/employee-portal/overtime-requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          employee_id: employee.id,
+          ot_date: formData.ot_date,
+          end_date: formData.end_date || calculatedEndDate || null,
+          start_time: formData.start_time,
+          end_time: formData.end_time,
+          total_hours: submittedHours,
+          reason: formData.reason.trim(),
+          bundy_in_punch_id: bundySelection?.in_punch_id ?? null,
+          bundy_out_punch_id: bundySelection?.out_punch_id ?? null,
+          document: documentPayload,
+        }),
       });
-      setBundySelection(null);
-      setSupportingDoc(null);
-      await bustCache();
-      await refreshOtRequests({ force: true });
+      const createPayload = await createResponse.json().catch(() => ({}));
+
+      if (!createResponse.ok) {
+        console.error("Error filing OT", createPayload);
+        toast.error(createPayload?.error || "Failed to submit OT request");
+      } else {
+        // Determine if OT spans midnight
+        const startTimeOnly = new Date(`2000-01-01T${formData.start_time}:00`);
+        const endTimeOnly = new Date(`2000-01-01T${formData.end_time}:00`);
+        const spansMidnight = endTimeOnly.getTime() <= startTimeOnly.getTime();
+        const actualEndDate =
+          formData.end_date ||
+          (spansMidnight
+            ? (() => {
+                const d = new Date(formData.ot_date);
+                d.setDate(d.getDate() + 1);
+                return d.toISOString().split("T")[0];
+              })()
+            : formData.ot_date);
+
+        const dateRange =
+          spansMidnight ||
+          (formData.end_date && formData.end_date !== formData.ot_date)
+            ? `${formatPHTime(
+                new Date(formData.ot_date),
+                "MMM d"
+              )} - ${formatPHTime(new Date(actualEndDate), "MMM d, yyyy")}`
+            : formatPHTime(new Date(formData.ot_date), "MMM d, yyyy");
+
+        if (createPayload?.warning) {
+          toast.warning(createPayload.warning, {
+            description: `Date: ${dateRange} • ${submittedHours.toFixed(2)} hours`,
+          });
+        } else {
+          toast.success("Overtime request submitted successfully!", {
+            description: `Date: ${dateRange} • ${submittedHours.toFixed(2)} hours`,
+          });
+        }
+        setFormData({
+          ot_date: "",
+          end_date: "",
+          start_time: "",
+          end_time: "",
+          reason: "",
+        });
+        setBundySelection(null);
+        setSupportingDoc(null);
+        await bustCache();
+        await refreshOtRequests({ force: true });
+      }
+    } catch (error) {
+      console.error("Error filing OT", error);
+      toast.error("No connection, so we can't tell if your request was sent. Check your list of requests before trying again.");
+      void refreshOtRequests({ force: true });
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
   };
 
   const startTimeOnly = new Date(`2000-01-01T${formData.start_time}:00`);
@@ -851,6 +863,12 @@ export default function OvertimePage() {
                 <SkeletonCard key={i} />
               ))}
             </div>
+          ) : otLoadError && !otData ? (
+            <LoadError
+              what="your requests"
+              note="Don't file again: requests you already sent are safe."
+              onRetry={() => refreshOtRequests({ force: true })}
+            />
           ) : visibleRequests.length === 0 ? (
             <div className="text-center py-12">
               <VStack gap="4" align="center">

@@ -140,7 +140,8 @@ async function listBucketObjects(
         sortBy: { column: "name", order: "asc" },
       });
 
-      if (error || !data?.length) break;
+      if (error) throw new Error(error.message);
+      if (!data?.length) break;
 
       for (const entry of data) {
         const entryName = entry.name;
@@ -236,8 +237,11 @@ export async function getPlatformStorageMonitorSnapshot(
       .from("leave_request_documents")
       .select("id, file_name, file_size, file_base64, document_type, created_at")
       .order("created_at", { ascending: false }),
-    listBucketObjects(admin, "profile-pictures").catch(() => []),
+    listBucketObjects(admin, "profile-pictures"),
   ]);
+
+  const failed = [fundRequestDocsResult, overtimeDocsResult, leaveDocsResult].find((result) => result.error);
+  if (failed?.error) throw new Error(failed.error.message);
 
   const fundRows = (fundRequestDocsResult.data ?? []) as DocumentRow[];
   const overtimeRows = (overtimeDocsResult.data ?? []) as DocumentRow[];

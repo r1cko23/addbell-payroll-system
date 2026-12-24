@@ -1,5 +1,8 @@
 "use client";
 
+import { LoadError } from "@/components/ui/load-error";
+import { askConfirm } from "@/components/ui/confirm-dialog";
+import { PendingOtherWeeks } from "@/components/approval/PendingOtherWeeks";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -218,6 +221,9 @@ export default function OvertimeApprovalPage() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedEmployee, setSelectedEmployee] = useState<string>("all");
   const [selectedWeek, setSelectedWeek] = useState(new Date());
+  const [groupsFailed, setGroupsFailed] = useState(false);
+  // A link opens its request once; without this, changing the week jumps back to it.
+  const linkedRequest = useRef<{ id: string; opened: boolean } | null>(null);
   const [actioningId, setActioningId] = useState<string | null>(null);
   // State updates are async: a fast second click can start before the button disables.
   const actingRef = useRef(false);
@@ -445,6 +451,7 @@ export default function OvertimeApprovalPage() {
   const {
     data: otListData,
     loading: otQueryLoading,
+    error: otError,
     refresh: refreshOtList,
   } = useSessionQuery<OtApprovalListResponse>(otListKey, otListUrl, {
     enabled: Boolean(otListKey),
@@ -452,6 +459,17 @@ export default function OvertimeApprovalPage() {
   });
 
   const loading = otQueryLoading && !otListData;
+
+  // Everything still pending, whatever the week on screen.
+  const {
+    data: waitingData,
+    error: waitingError,
+    refresh: refreshWaiting,
+  } = useSessionQuery<OtApprovalListResponse>(
+    currentUserId && canLoadOtRequests ? `ot-approval-waiting:${currentUserId}` : null,
+    "/api/overtime-approval?week_start=2000-01-01&week_end=2999-12-31&status=pending",
+    { enabled: Boolean(currentUserId && canLoadOtRequests), pollEpochMs: FREE_TIER_POLL_EPOCH_MS }
+  );
 
   useEffect(() => {
     void (async () => {
@@ -642,6 +660,7 @@ export default function OvertimeApprovalPage() {
       supabase.from("overtime_groups").select("id, name, approver_id"),
     ]);
 
+    setGroupsFailed(Boolean(employeesRes.error || groupsRes.error));
     if (employeesRes.error || groupsRes.error) {
       setEmployeeGroupNameByEmployeeId({});
       return;
@@ -751,11 +770,15 @@ export default function OvertimeApprovalPage() {
 
     const requestId = searchParams.get("requestId");
     if (requestId) {
+      const linked = linkedRequest.current?.id === requestId ? linkedRequest.current : null;
+      if (linked?.opened) return;
       const match = requests.find((r) => r.id === requestId);
       if (match) {
+        linkedRequest.current = { id: requestId, opened: true };
         setSelected(match);
         return;
       }
+      if (linked) return;
       void (async () => {
         const { data, error } = await supabase
           .from("overtime_requests")
@@ -775,6 +798,7 @@ export default function OvertimeApprovalPage() {
           .eq("id", requestId)
           .maybeSingle();
         if (!error && data) {
+          linkedRequest.current = { id: requestId, opened: false };
           setSelected(data as OTRequest);
           if (data.ot_date) {
             setSelectedWeek(new Date(data.ot_date));
@@ -824,10 +848,23 @@ export default function OvertimeApprovalPage() {
 
   const handleApprove = async (id: string) => {
     if (actingRef.current) return;
+    const target = requests.find((r) => r.id === id);
+    if (target) {
+      const ok = await askConfirm({
+        title: `Approve ${target.employees?.full_name || "this employee"}'s overtime?`,
+        description: `${format(new Date(target.ot_date), "MMM d, yyyy")}, ${creditOvertimeHours(target.total_hours)} hours. After final approval these hours count for pay.`,
+        confirmLabel: "Approve",
+      });
+      if (!ok) return;
+    }
     actingRef.current = true;
     try {
       await handleApproveInner(id);
+    } catch (error) {
+      console.error("Overtime approve failed:", error);
+      toast.error("Couldn't approve the request. Check your connection and try again.");
     } finally {
+      setActioningId(null);
       actingRef.current = false;
     }
   };
@@ -903,7 +940,7 @@ export default function OvertimeApprovalPage() {
         description: "The list has been refreshed with its current status.",
       });
       await bustCache();
-      await refreshOtList({ force: true });
+      await Promise.all([refreshOtList({ force: true }), refreshWaiting({ force: true })]);
       closeRequestModal();
     } else if (finalError) {
       toast.error("Failed to approve overtime request", {
@@ -920,7 +957,7 @@ export default function OvertimeApprovalPage() {
         });
       }
       await bustCache();
-      await refreshOtList({ force: true });
+      await Promise.all([refreshOtList({ force: true }), refreshWaiting({ force: true })]);
       closeRequestModal();
     }
     setActioningId(null);
@@ -928,10 +965,24 @@ export default function OvertimeApprovalPage() {
 
   const handleReject = async (id: string) => {
     if (actingRef.current) return;
+    const target = requests.find((r) => r.id === id);
+    if (target) {
+      const ok = await askConfirm({
+        title: `Reject ${target.employees?.full_name || "this employee"}'s overtime?`,
+        description: `${format(new Date(target.ot_date), "MMM d, yyyy")}, ${target.total_hours} hours. The employee will see it as rejected and has to file again.`,
+        confirmLabel: "Reject",
+        destructive: true,
+      });
+      if (!ok) return;
+    }
     actingRef.current = true;
     try {
       await handleRejectInner(id);
+    } catch (error) {
+      console.error("Overtime reject failed:", error);
+      toast.error("Couldn't reject the request. Check your connection and try again.");
     } finally {
+      setActioningId(null);
       actingRef.current = false;
     }
   };
@@ -1005,7 +1056,7 @@ export default function OvertimeApprovalPage() {
         description: "The list has been refreshed with its current status.",
       });
       await bustCache();
-      await refreshOtList({ force: true });
+      await Promise.all([refreshOtList({ force: true }), refreshWaiting({ force: true })]);
       closeRequestModal();
     } else if (finalError) {
       toast.error("Failed to reject overtime request", {
@@ -1016,7 +1067,7 @@ export default function OvertimeApprovalPage() {
         description: `${employeeName}'s overtime request has been declined`,
       });
       await bustCache();
-      await refreshOtList({ force: true });
+      await Promise.all([refreshOtList({ force: true }), refreshWaiting({ force: true })]);
       closeRequestModal();
     }
     setActioningId(null);
@@ -1065,13 +1116,27 @@ export default function OvertimeApprovalPage() {
         />
 
         {/* Stats */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4 w-full items-stretch">
-          <MetricCard label="Total" value={stats.total} />
-          <MetricCard label="Pending" value={stats.pending} />
-          <MetricCard label="Manager approved" value={stats.approvedByManager} />
-          <MetricCard label="HR approved" value={stats.approvedByHR} />
-          <MetricCard label="Rejected" value={stats.rejected} />
+        <div hidden={Boolean(otError && !otListData)} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4 w-full items-stretch">
+          <MetricCard label="Total" value={loading ? "–" : stats.total} />
+          <MetricCard label="Pending" value={loading ? "–" : stats.pending} />
+          <MetricCard label="Manager approved" value={loading ? "–" : stats.approvedByManager} />
+          <MetricCard label="HR approved" value={loading ? "–" : stats.approvedByHR} />
+          <MetricCard label="Rejected" value={loading ? "–" : stats.rejected} />
         </div>
+
+        <PendingOtherWeeks
+          items={(waitingData?.requests ?? [])
+            .filter((request) => canCurrentUserActOnRequest(request))
+            .map((request) => ({ start: request.ot_date, end: request.ot_date }))}
+          week={{ start: weekStartStr, end: weekEndStr }}
+          failed={groupsFailed || Boolean(waitingError && !waitingData)}
+          onRetry={() => Promise.all([loadEmployeeGroupMap(), refreshWaiting({ force: true })])}
+          onGo={(date) => {
+            setStatusFilter("all");
+            setSelectedEmployee("all");
+            setSelectedWeek(date);
+          }}
+        />
 
         {/* Filters */}
         <Card className="w-full">
@@ -1166,8 +1231,14 @@ export default function OvertimeApprovalPage() {
                 className="animate-spin text-muted-foreground"
               />
             </div>
+          ) : otError && !otListData ? (
+            <LoadError
+              what="the overtime requests"
+              note="There may be some waiting for you. Try again to see them."
+              onRetry={() => refreshOtList({ force: true })}
+            />
           ) : requests.length === 0 ? (
-            <BodySmall>No overtime requests yet.</BodySmall>
+            <BodySmall>{statusFilter === "all" ? "No requests for this week." : "No requests with this status for this week. Choose All Status to see the rest."}</BodySmall>
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
               {requests.map((req) => (

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { LoadError } from "@/components/ui/load-error";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { format } from "date-fns";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { DashboardPageHeader } from "@/components/dashboard/DashboardPageHeader";
@@ -68,6 +69,8 @@ export default function ProjectProfitabilityPage() {
   const [rows, setRows] = useState<ProfitabilityRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const latestLoad = useRef(0);
 
   useEffect(() => {
     if (!roleLoading && !canAccessSalaryInfo) {
@@ -77,7 +80,15 @@ export default function ProjectProfitabilityPage() {
   }, [canAccessSalaryInfo, roleLoading, router]);
 
   const loadData = useCallback(async () => {
-    if (!cutoffStart || !cutoffEnd) return;
+    // A slow reply for the old dates must not land under the new ones.
+    const load = ++latestLoad.current;
+    setRows([]);
+    setLoadFailed(false);
+    if (!cutoffStart || !cutoffEnd) {
+      setRefreshing(false);
+      setLoading(false);
+      return;
+    }
     setRefreshing(true);
     try {
       const { data, error } = await supabase.rpc(
@@ -88,13 +99,15 @@ export default function ProjectProfitabilityPage() {
           p_include_inactive: false,
         } as never
       );
+      if (load !== latestLoad.current) return;
       if (error) throw error;
       setRows((data || []) as ProfitabilityRow[]);
     } catch (error: any) {
-      toast.error(`Failed to load profitability report: ${error.message}`);
-      setRows([]);
+      if (load !== latestLoad.current) return;
+      console.error("Profitability report failed:", error);
+      setLoadFailed(true);
     } finally {
-      setRefreshing(false);
+      if (load === latestLoad.current) setRefreshing(false);
       setLoading(false);
     }
   }, [cutoffEnd, cutoffStart, supabase]);
@@ -187,15 +200,17 @@ export default function ProjectProfitabilityPage() {
     doc.setFontSize(9);
     doc.text(`Period: ${cutoffStart} to ${cutoffEnd}`, 14, 20);
 
+    // The PDF's built-in font has no peso sign.
+    const pdfMoney = (value: number) => formatCurrency(value).replace("₱", "PHP ");
     const tableRows = rows.map((row) => [
       row.project_code || "-",
       row.project_name || "-",
       row.client_name || "-",
-      formatCurrency(row.contract_amount || 0),
-      formatCurrency(row.period_total_cost || 0),
-      formatCurrency(row.period_margin || 0),
+      pdfMoney(row.contract_amount || 0),
+      pdfMoney(row.period_total_cost || 0),
+      pdfMoney(row.period_margin || 0),
       `${Number(row.period_margin_pct || 0).toFixed(2)}%`,
-      formatCurrency(row.all_time_total_cost || 0),
+      pdfMoney(row.all_time_total_cost || 0),
       `${Number(row.all_time_margin_pct || 0).toFixed(2)}%`,
     ]);
 
@@ -260,17 +275,17 @@ export default function ProjectProfitabilityPage() {
               <Button onClick={loadData} disabled={refreshing} className={dbHeaderButton}>
                 {refreshing ? "Refreshing..." : "Refresh"}
               </Button>
-              <Button onClick={exportToPDF} variant="outline" className={dbHeaderButton}>
+              <Button onClick={exportToPDF} disabled={refreshing || rows.length === 0} variant="outline" className={dbHeaderButton}>
                 Export PDF
               </Button>
-              <Button onClick={exportToCSV} variant="outline" className={dbHeaderButton}>
+              <Button onClick={exportToCSV} disabled={refreshing || rows.length === 0} variant="outline" className={dbHeaderButton}>
                 Export CSV
               </Button>
             </div>
           }
         />
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div hidden={loadFailed || refreshing || !cutoffStart || !cutoffEnd} className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm">Total Contract Value</CardTitle>
@@ -299,7 +314,11 @@ export default function ProjectProfitabilityPage() {
 
         <Card>
           <CardContent className="p-0">
-            {rows.length === 0 ? (
+            {loadFailed ? (
+              <LoadError what="the report" onRetry={loadData} />
+            ) : refreshing ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">Loading...</p>
+            ) : rows.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted-foreground">
                 No projects found for this period.
               </p>

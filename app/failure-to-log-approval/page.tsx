@@ -1,8 +1,9 @@
 "use client";
 
+import { PendingOtherWeeks } from "@/components/approval/PendingOtherWeeks";
 import { writeApprovedFtlPunches } from "@/lib/ftl-approval-punches";
 import { askConfirm } from "@/components/ui/confirm-dialog";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -179,6 +180,9 @@ export default function FailureToLogApprovalPage() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedEmployee, setSelectedEmployee] = useState<string>("all");
   const [selectedWeek, setSelectedWeek] = useState(new Date());
+  const [groupsFailed, setGroupsFailed] = useState(false);
+  // A link opens its request once; without this, changing the week jumps back to it.
+  const linkedRequest = useRef<{ id: string; opened: boolean } | null>(null);
   const [selectedRequest, setSelectedRequest] = useState<FailureToLog | null>(
     null
   );
@@ -312,6 +316,17 @@ export default function FailureToLogApprovalPage() {
 
   const loading = ftlQueryLoading && !ftlListData;
 
+  // Everything still pending, whatever the week on screen.
+  const {
+    data: waitingData,
+    error: waitingError,
+    refresh: refreshWaiting,
+  } = useSessionQuery<FtlApprovalListResponse>(
+    currentUserId && canManageFailureToLog ? `ftl-approval-waiting:${currentUserId}` : null,
+    "/api/failure-to-log-approval?date_from=2000-01-01&date_to=2999-12-31&status=pending",
+    { enabled: Boolean(currentUserId && canManageFailureToLog), pollEpochMs: FREE_TIER_POLL_EPOCH_MS }
+  );
+
   useEffect(() => {
     void (async () => {
       const {
@@ -375,6 +390,7 @@ export default function FailureToLogApprovalPage() {
       groupsRes = await supabase.from("overtime_groups").select("id, name");
     }
 
+    setGroupsFailed(Boolean(employeesRes.error || groupsRes.error));
     if (employeesRes.error || groupsRes.error) {
       setEmployeeGroupNameByEmployeeId({});
       return;
@@ -485,11 +501,15 @@ export default function FailureToLogApprovalPage() {
 
     const requestId = searchParams.get("requestId");
     if (requestId) {
+      const linked = linkedRequest.current?.id === requestId ? linkedRequest.current : null;
+      if (linked?.opened) return;
       const match = requests.find((r) => r.id === requestId);
       if (match) {
+        linkedRequest.current = { id: requestId, opened: true };
         setSelectedRequest(match);
         return;
       }
+      if (linked) return;
       void (async () => {
         const { data, error } = await supabase
           .from("failure_to_log")
@@ -497,6 +517,7 @@ export default function FailureToLogApprovalPage() {
           .eq("id", requestId)
           .maybeSingle();
         if (!error && data) {
+          linkedRequest.current = { id: requestId, opened: false };
           setSelectedRequest(data as FailureToLog);
           if (data.missed_date) {
             setSelectedWeek(new Date(data.missed_date));
@@ -839,7 +860,7 @@ export default function FailureToLogApprovalPage() {
           });
         }
         await bustCache();
-        await refreshFtlList({ force: true });
+        await Promise.all([refreshFtlList({ force: true }), refreshWaiting({ force: true })]);
         setApproveLoading(false);
         return;
       }
@@ -858,7 +879,7 @@ export default function FailureToLogApprovalPage() {
       });
     }
     await bustCache();
-    await refreshFtlList({ force: true });
+    await Promise.all([refreshFtlList({ force: true }), refreshWaiting({ force: true })]);
     closeRequestModal();
     setApproveLoading(false);
   }
@@ -944,7 +965,7 @@ export default function FailureToLogApprovalPage() {
       description: `${employeeName}'s request has been declined`,
     });
     await bustCache();
-    await refreshFtlList({ force: true });
+    await Promise.all([refreshFtlList({ force: true }), refreshWaiting({ force: true })]);
     closeRequestModal();
   }
 
@@ -998,12 +1019,26 @@ export default function FailureToLogApprovalPage() {
 
         {/* Stats */}
         <div hidden={Boolean(ftlError && !ftlListData)} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4 w-full items-stretch">
-          <MetricCard label="Total" value={stats.total} />
-          <MetricCard label="Pending" value={stats.pending} />
-          <MetricCard label="Manager approved" value={stats.approvedByManager} />
-          <MetricCard label="HR approved" value={stats.approvedByHR} />
-          <MetricCard label="Rejected" value={stats.rejected} />
+          <MetricCard label="Total" value={loading ? "–" : stats.total} />
+          <MetricCard label="Pending" value={loading ? "–" : stats.pending} />
+          <MetricCard label="Manager approved" value={loading ? "–" : stats.approvedByManager} />
+          <MetricCard label="HR approved" value={loading ? "–" : stats.approvedByHR} />
+          <MetricCard label="Rejected" value={loading ? "–" : stats.rejected} />
         </div>
+
+        <PendingOtherWeeks
+          items={(waitingData?.requests ?? [])
+            .filter((request) => canCurrentUserActOnRequest(request))
+            .map((request) => ({ start: request.missed_date ?? "", end: request.missed_date ?? "" }))}
+          week={{ start: weekStartStr, end: weekEndStr }}
+          failed={groupsFailed || Boolean(waitingError && !waitingData)}
+          onRetry={() => Promise.all([loadEmployeeGroupMap(), refreshWaiting({ force: true })])}
+          onGo={(date) => {
+            setStatusFilter("all");
+            setSelectedEmployee("all");
+            setSelectedWeek(date);
+          }}
+        />
 
         {/* Filters */}
         <Card className="w-full">
@@ -1117,7 +1152,7 @@ export default function FailureToLogApprovalPage() {
                   size={IconSizes.xl}
                   className="text-muted-foreground"
                 />
-                <BodySmall>No failure-to-log requests found</BodySmall>
+                <BodySmall>{statusFilter === "all" ? "No requests for this week." : "No requests with this status for this week. Choose All Status to see the rest."}</BodySmall>
               </VStack>
             </CardContent>
           </Card>

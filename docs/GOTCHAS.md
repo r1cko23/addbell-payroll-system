@@ -41,3 +41,13 @@ People insert and delete rows in the P.O. masterlist sheet, and rename its tab (
 - The tab is found by its Google ID in `lib/google-sheets-po-masterlist.ts`. `sheet_tab = 'ADD-BELL'` in the database is only an internal label.
 - Match rows to jobs with `lib/po-masterlist-sheet-match.ts`, never by `sheet_row` alone. That goes for writing to the sheet too.
 - Load jobs with `loadAddBellMasterlistJobs`. A plain select stops at 1,000 rows, and the missing jobs would be added again as duplicates.
+
+## 6. `"use client"` on a shared helper file breaks the server code that imports it
+
+`lib/requestApprovalRouting.ts` had `"use client"` at the top but only holds plain functions. Server code that imports such a file gets placeholders instead of functions, so `/api/dashboard/hr` crashed with "normalizeGroupName is not a function" (found 2026-12-24). The old dashboard could show zeros instead of an error.
+
+**Rule:** put `"use client"` only on files with components, hooks or browser-only code. Vitest ignores the directive, so unit tests don't catch this; call the route on a running server.
+
+## 7. A failed punch load must stop payroll, not pay zero
+
+The loaders in `lib/timeEntries.ts` used to drop the database error and return no punches, which reads as "did not work". They now throw. "Build register" also deletes the run's old payslips only after every new one is computed, so a failure leaves the old payslips in place.

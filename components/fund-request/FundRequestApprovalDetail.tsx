@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { LoadError } from "@/components/ui/load-error";
+import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { bustCache } from "@/lib/cache-client";
@@ -168,6 +169,15 @@ export function FundRequestApprovalDetail({
   const supabase = createClient();
   const { profile, loading: profileLoading } = useProfile();
   const [request, setRequest] = useState<FundRequestRow | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [filesFailed, setFilesFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  // Files reload on their own, so Try again keeps unsaved edits to the request.
+  const loadFilesRef = useRef<() => Promise<void>>(async () => {});
+  const retryLoad = () => {
+    setLoading(true);
+    setReloadKey((key) => key + 1);
+  };
   const [requesterName, setRequesterName] = useState<string>("");
   const [requesterUserId, setRequesterUserId] = useState<string | null>(null);
   const [requesterIsOperationsManager, setRequesterIsOperationsManager] =
@@ -249,6 +259,9 @@ export function FundRequestApprovalDetail({
         )
         .eq("id", id)
         .single();
+      // PGRST116: no such row, which really is "not found".
+      setLoadFailed(Boolean(error && error.code !== "PGRST116"));
+      setFilesFailed(false);
       if (error || !req) {
         setRequest(null);
         setLoading(false);
@@ -359,7 +372,6 @@ export function FundRequestApprovalDetail({
         );
       }
 
-      let docRows: FundRequestDocumentSummary[] | null = null;
       const extendedDocSelect =
         "id, fund_request_id, employee_id, file_name, file_type, file_size, created_at, document_type, uploaded_by, storage_path";
 
@@ -413,54 +425,63 @@ export function FundRequestApprovalDetail({
         Math.round((linkedTotal + Number.EPSILON) * 100) / 100
       );
 
-      const { data: extendedDocs, error: extendedDocsError } = await supabase
-        .from("fund_request_documents")
-        .select(extendedDocSelect)
-        .eq("fund_request_id", row.id)
-        .order("created_at", { ascending: true });
-      if (extendedDocsError) {
-        const { data: basicDocs, error: basicDocsError } = await supabase
+      const loadFiles = async () => {
+        let docRows: FundRequestDocumentSummary[] | null = null;
+        setFilesFailed(false);
+        const { data: extendedDocs, error: extendedDocsError } = await supabase
           .from("fund_request_documents")
-          .select("id, fund_request_id, employee_id, file_name, file_type, file_size, created_at")
+          .select(extendedDocSelect)
           .eq("fund_request_id", row.id)
           .order("created_at", { ascending: true });
-        if (basicDocsError) {
-          if (!isSchemaMissingTableOrRelationError(basicDocsError)) {
-            console.error("fund_request_documents load:", basicDocsError);
+        if (extendedDocsError) {
+          const { data: basicDocs, error: basicDocsError } = await supabase
+            .from("fund_request_documents")
+            .select("id, fund_request_id, employee_id, file_name, file_type, file_size, created_at")
+            .eq("fund_request_id", row.id)
+            .order("created_at", { ascending: true });
+          if (basicDocsError) {
+            if (!isSchemaMissingTableOrRelationError(basicDocsError)) {
+              console.error("fund_request_documents load:", basicDocsError);
+              setFilesFailed(true);
+            }
+          } else {
+            docRows = (basicDocs as FundRequestDocumentSummary[]) ?? [];
           }
         } else {
-          docRows = (basicDocs as FundRequestDocumentSummary[]) ?? [];
+          docRows = (extendedDocs as FundRequestDocumentSummary[]) ?? [];
         }
-      } else {
-        docRows = (extendedDocs as FundRequestDocumentSummary[]) ?? [];
-      }
 
-      if (paymentCheckGroupIds.length > 1) {
-        const { data: groupPaymentChecks, error: groupPaymentChecksError } =
-          await supabase
-            .from("fund_request_documents")
-            .select(extendedDocSelect)
-            .in("fund_request_id", paymentCheckGroupIds)
-            .eq("document_type", "payment_check")
-            .order("created_at", { ascending: true });
-        if (!groupPaymentChecksError) {
-          const supportingOnly = (docRows ?? []).filter(
-            (doc) => doc.document_type !== "payment_check"
-          );
-          docRows = [
-            ...supportingOnly,
-            ...((groupPaymentChecks as FundRequestDocumentSummary[]) ?? []),
-          ];
+        if (paymentCheckGroupIds.length > 1) {
+          const { data: groupPaymentChecks, error: groupPaymentChecksError } =
+            await supabase
+              .from("fund_request_documents")
+              .select(extendedDocSelect)
+              .in("fund_request_id", paymentCheckGroupIds)
+              .eq("document_type", "payment_check")
+              .order("created_at", { ascending: true });
+          if (groupPaymentChecksError) {
+            setFilesFailed(true);
+          } else {
+            const supportingOnly = (docRows ?? []).filter(
+              (doc) => doc.document_type !== "payment_check"
+            );
+            docRows = [
+              ...supportingOnly,
+              ...((groupPaymentChecks as FundRequestDocumentSummary[]) ?? []),
+            ];
+          }
         }
-      }
 
-      if (docRows) {
-        setDocuments(docRows);
-      }
+        if (docRows) {
+          setDocuments(docRows);
+        }
+      };
+      loadFilesRef.current = loadFiles;
+      await loadFiles();
 
       setLoading(false);
     })();
-  }, [fundRequestId, supabase]);
+  }, [fundRequestId, supabase, reloadKey]);
 
   const canAct = Boolean(
     request &&
@@ -987,7 +1008,11 @@ export function FundRequestApprovalDetail({
         >
           {backLabel}
         </Link>
-        <p className="text-destructive">Fund request not found.</p>
+        {loadFailed ? (
+          <LoadError what="this fund request" onRetry={retryLoad} />
+        ) : (
+          <p className="text-destructive">Fund request not found.</p>
+        )}
       </div>
     );
   }
@@ -1238,8 +1263,17 @@ export function FundRequestApprovalDetail({
                 </div>
               ) : null}
             </FundRequestCorrectionMark>
-            <FundRequestSupportingDocuments documents={supportingDocuments} />
-            {showPaymentCheckSection ? (
+            {filesFailed ? (
+              <LoadError
+                what="the attached files"
+                note="This request may have files. Try again before you decide on it."
+                onRetry={() => loadFilesRef.current()}
+              />
+            ) : null}
+            {!filesFailed || supportingDocuments.length > 0 ? (
+              <FundRequestSupportingDocuments documents={supportingDocuments} />
+            ) : null}
+            {showPaymentCheckSection && !filesFailed ? (
               <FundRequestPaymentCheckSection
                 requestId={request.id}
                 documents={documents}

@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/components/ui/load-error";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useSessionLoader } from "@/lib/hooks/useSessionLoader";
@@ -161,10 +162,11 @@ export default function PayrollPage() {
       (runs || [])
         .filter((run: PayrollRun) => String(run.status) !== "cancelled")
         .map(async (run: PayrollRun) => {
-          const { data: slips } = await supabase
+          const { data: slips, error: slipsError } = await supabase
             .from("payslips")
             .select("gross_pay, net_pay, deductions_breakdown")
             .eq("payroll_run_id", run.id);
+          if (slipsError) throw slipsError;
           return {
             ...run,
             payslip_count: slips?.length || 0,
@@ -675,7 +677,6 @@ export default function PayrollPage() {
     }
 
     setProcessing(true);
-    setPayslips([]);
     try {
       const res = await fetch("/api/payroll-runs/generate-payslips", {
         method: "POST",
@@ -743,6 +744,10 @@ export default function PayrollPage() {
 
   async function approveRun() {
     if (!selectedRun) return;
+    if (payslips.length === 0) {
+      toast.error("The payslips haven't loaded, so there is nothing to check. Reload the page before you approve.");
+      return;
+    }
     const net = payrollNetTotal(payslips);
     if (
       !(await askConfirm({
@@ -1087,7 +1092,7 @@ export default function PayrollPage() {
                   <Button variant="outline" onClick={returnRun} disabled={processing}>
                     Return to HR
                   </Button>
-                  <Button onClick={approveRun} disabled={processing}>
+                  <Button onClick={approveRun} disabled={processing || payslips.length === 0}>
                     Approve and post
                   </Button>
                 </HStack>
@@ -1289,7 +1294,7 @@ export default function PayrollPage() {
                         <TableCell className="text-right text-sm text-destructive">{Number(ps.deductions_breakdown?.sss || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</TableCell>
                         <TableCell className="text-right text-sm text-destructive">{Number(ps.deductions_breakdown?.philhealth || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</TableCell>
                         <TableCell className="text-right text-sm text-destructive">{Number(ps.deductions_breakdown?.pagibig || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</TableCell>
-                        <TableCell className="text-right text-sm text-destructive">{Number(ps.deductions_breakdown?.withholding_tax || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</TableCell>
+                        <TableCell className="text-right text-sm text-destructive">{Number(ps.deductions_breakdown?.tax || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</TableCell>
                         <TableCell className="text-right font-bold text-primary">₱{Number(ps.net_pay).toLocaleString(undefined, { minimumFractionDigits: 2 })}</TableCell>
                         <TableCell className="text-right">
                           <HStack gap="2" justify="end">
@@ -1440,6 +1445,8 @@ export default function PayrollPage() {
             <div className="flex items-center justify-center py-10">
               <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
             </div>
+          ) : payrollRunsError && !payrollRunsData ? (
+            <LoadError what="the payroll runs" onRetry={() => refreshPayrollRuns({ force: true })} />
           ) : payrollRuns.length === 0 ? (
             <div className="text-center py-10 text-muted-foreground">
               No payroll runs yet.

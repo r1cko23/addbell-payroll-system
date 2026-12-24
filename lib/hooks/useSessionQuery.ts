@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import {
   SESSION_STALE_MS,
   SESSION_TTL_MS,
@@ -78,6 +79,8 @@ export function useSessionQuery<T>(
   staleTimeRef.current = staleTime;
 
   const [data, setData] = useState<T | null>(null);
+  const dataRef = useRef(data);
+  dataRef.current = data;
   const [loading, setLoading] = useState(false);
   const [validating, setValidating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -121,6 +124,11 @@ export function useSessionQuery<T>(
       if (gen.current !== my) return;
       if (!cached) {
         setError(err instanceof Error ? err.message : "Failed to load");
+      }
+      // Saving clears the cache, so go by what is on screen, not by `cached`.
+      if (opts?.force && dataRef.current) {
+        // Old rows stay on screen, so say they may be old (one toast, however many lists fail).
+        toast.error("Couldn't refresh the page. What you see may be out of date.", { id: "refresh-failed" });
       }
     } finally {
       if (gen.current === my) {

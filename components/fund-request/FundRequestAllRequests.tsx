@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/components/ui/load-error";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { format, parse } from "date-fns";
 import { Search } from "lucide-react";
@@ -96,6 +97,7 @@ export function FundRequestAllRequests({
   const {
     data: listData,
     loading: listLoading,
+    error: listError,
     refresh,
   } = useSessionQuery<FundRequestListResponse>(
     listCache?.key ?? null,
@@ -154,6 +156,14 @@ export function FundRequestAllRequests({
     },
     [refresh]
   );
+
+  if (listError && !listData) {
+    return (
+      <Card>
+        <LoadError what="the fund requests" onRetry={() => refresh({ force: true })} />
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-4">

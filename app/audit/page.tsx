@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/components/ui/load-error";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -223,6 +224,7 @@ export default function AuditDashboardPage() {
   const supabase = createClient();
   const { isManagement, isHR, loading: roleLoading } = useUserRole();
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [logsError, setLogsError] = useState<"missing" | "failed" | null>(null);
   const [firstLogins, setFirstLogins] = useState<EmployeeFirstLogin[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"audit" | "first-login">("audit");
@@ -247,6 +249,7 @@ export default function AuditDashboardPage() {
   async function loadAuditLogs() {
     try {
       setLoading(true);
+      setLogsError(null);
 
       // Build query with filters
       let query = supabase
@@ -289,6 +292,9 @@ export default function AuditDashboardPage() {
       setAuditLogs(logsWithUsers as AuditLog[]);
     } catch (error: any) {
       console.error("Error loading audit logs:", error);
+      setAuditLogs([]);
+      // PGRST205: the table is not in this database, so trying again cannot help.
+      setLogsError(error?.code === "PGRST205" ? "missing" : "failed");
     } finally {
       setLoading(false);
     }
@@ -541,12 +547,22 @@ export default function AuditDashboardPage() {
             <CardHeader className="pb-3">
               <CardTitle className="text-base">Audit Logs</CardTitle>
               <CardDescription className="text-xs">
-                {filteredAuditLogs.length} log entries found
+                {logsError
+                  ? "Not available"
+                  : auditLogs.length >= 500
+                    ? `${filteredAuditLogs.length} shown, from the newest 500 entries`
+                    : `${filteredAuditLogs.length} log entries found`}
               </CardDescription>
             </CardHeader>
             <CardContent className="pt-0">
               <div className="space-y-3">
-                {filteredAuditLogs.length === 0 ? (
+                {logsError === "missing" ? (
+                  <p role="alert" className="py-6 text-center text-sm">
+                    The audit log is not set up yet, so no changes are being recorded.
+                  </p>
+                ) : logsError ? (
+                  <LoadError what="the audit log" onRetry={loadAuditLogs} />
+                ) : filteredAuditLogs.length === 0 ? (
                   <div className="text-center py-6 text-muted-foreground text-sm">
                     No audit logs found
                   </div>

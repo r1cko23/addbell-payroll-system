@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/components/ui/load-error";
 import { useCallback, useEffect } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -53,6 +54,7 @@ export default function EmployeePortalProjectTimePage() {
     data: assignmentsData,
     loading,
     error: assignmentsError,
+    refresh: refreshAssignments,
   } = useSessionLoader(assignmentsCacheKey, loadAssignments, {
     enabled: !!assignmentsCacheKey,
   });
@@ -84,6 +86,10 @@ export default function EmployeePortalProjectTimePage() {
 
       {loading ? (
         <div className="animate-pulse h-32 bg-muted rounded-lg" />
+      ) : assignmentsError && !assignmentsData ? (
+        <Card>
+          <LoadError what="your projects" onRetry={() => refreshAssignments({ force: true })} />
+        </Card>
       ) : assignments.length === 0 ? (
         <Card>
           <CardContent className="p-8 text-center text-muted-foreground">

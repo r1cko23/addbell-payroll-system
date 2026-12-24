@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/components/ui/load-error";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { format, parse, addDays } from "date-fns";
 import { Search } from "lucide-react";
@@ -128,7 +129,7 @@ export function FundRequestMyRequests({
 
     if (error) {
       console.error("Failed to load my fund requests", error);
-      return { rows: [], cutoffs };
+      throw new Error("Could not load your fund requests");
     }
 
     const loaded = (data as FundRequestMyRequestRow[]) ?? [];
@@ -147,6 +148,7 @@ export function FundRequestMyRequests({
   const {
     data: loadResult,
     loading: listLoading,
+    error: listError,
     refresh,
   } = useSessionLoader<MyRequestsLoadResult>(listCacheKey, loadMyRequests, {
     enabled: !!requesterEmployeeId,
@@ -206,6 +208,14 @@ export function FundRequestMyRequests({
         <CardContent className="p-8 text-center text-muted-foreground">
           Link your account to an employee record to view your fund requests.
         </CardContent>
+      </Card>
+    );
+  }
+
+  if (listError && !loadResult) {
+    return (
+      <Card className="border-border/80 bg-card/95">
+        <LoadError what="your fund requests" onRetry={() => refresh({ force: true })} />
       </Card>
     );
   }

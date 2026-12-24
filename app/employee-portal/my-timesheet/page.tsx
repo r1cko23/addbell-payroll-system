@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/components/ui/load-error";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
@@ -91,7 +92,7 @@ export default function EmployeeMyTimesheetPage() {
     employee.id
   )}&period_start=${periodStartStr}&period_end=${periodEndStr}`;
 
-  const { data, loading, error } = useSessionQuery<TimesheetPayload>(
+  const { data, loading, error, refresh } = useSessionQuery<TimesheetPayload>(
     timesheetKey,
     timesheetUrl,
     { enabled: !!employee?.id }
@@ -160,6 +161,8 @@ export default function EmployeeMyTimesheetPage() {
                 <Skeleton className="h-8 w-full" />
                 <Skeleton className="h-8 w-full" />
               </VStack>
+            ) : error && !data ? (
+              <LoadError what="your timesheet" note="Your punches are safe. Check your connection and try again." onRetry={() => refresh({ force: true })} />
             ) : !data || data.days.length === 0 ? (
               <BodySmall className="text-muted-foreground py-6 text-center">
                 No attendance recorded for this week yet.

@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/components/ui/load-error";
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
@@ -161,14 +162,14 @@ export default function FailureToLogPage() {
         request_id: requestId,
         employee_id: employee?.id || "",
       }),
-    });
-    const payload = await response.json();
+    }).catch(() => null);
+    const payload = await response?.json().catch(() => ({}));
 
     setCancelLoading(false);
 
-    if (!response.ok) {
+    if (!response?.ok) {
       console.error("Error cancelling request:", payload);
-      toast.error("Failed to cancel request");
+      toast.error(payload?.error || "Couldn't cancel the request. Check your connection and try again.");
       return;
     }
 
@@ -239,14 +240,19 @@ export default function FailureToLogPage() {
         entry_type: "both",
         reason: reason.trim(),
       }),
-    });
-    const payload = await response.json();
+    }).catch(() => null);
+    const payload = await response?.json().catch(() => ({}));
 
     setSubmitting(false);
 
+    if (!response) {
+      toast.error("No connection, so we can't tell if your request was sent. Check your list of requests before trying again.");
+      void refreshFtlRequests({ force: true });
+      return;
+    }
     if (!response.ok) {
       console.error("Error submitting failure to log request:", payload);
-      toast.error("Failed to submit request");
+      toast.error(payload?.error || "Your request was not sent. Please try again.");
       return;
     }
 
@@ -478,7 +484,13 @@ export default function FailureToLogPage() {
 
         {/* Requests List */}
         <CardSection title="My failure to log requests">
-          {visibleRequests.length === 0 ? (
+          {ftlLoadError && visibleRequests.length === 0 ? (
+            <LoadError
+              what="your requests"
+              note="Don't file again: requests you already sent are safe."
+              onRetry={() => refreshFtlRequests({ force: true })}
+            />
+          ) : visibleRequests.length === 0 ? (
             <div className="text-center py-12">
               <VStack gap="4" align="center">
                 <div className="rounded-full bg-muted p-6">

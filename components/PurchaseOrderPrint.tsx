@@ -19,6 +19,9 @@ const COLORS = {
 
 interface PurchaseOrderPrintProps {
   data: PurchaseOrder;
+  /** Left out while drafting, so an unapproved copy never claims approval. */
+  approved?: boolean;
+  cancelled?: boolean;
 }
 
 /**
@@ -27,7 +30,7 @@ interface PurchaseOrderPrintProps {
 export const PurchaseOrderPrint = forwardRef<
   HTMLDivElement,
   PurchaseOrderPrintProps
->(function PurchaseOrderPrint({ data }, ref) {
+>(function PurchaseOrderPrint({ data, approved = false, cancelled = false }, ref) {
   const totals = poVatTotals(data.items.reduce((sum, i) => sum + i.totalAmount, 0), data.vatMode);
 
   return (
@@ -179,7 +182,7 @@ export const PurchaseOrderPrint = forwardRef<
               color: COLORS.muted,
             }}
           >
-            P.O. Approved
+            {cancelled ? "Cancelled" : approved ? "P.O. Approved" : "Draft, not yet approved"}
           </span>
           {data.printTimestamp && (
             <span style={{ fontSize: "8px", color: COLORS.muted }}>

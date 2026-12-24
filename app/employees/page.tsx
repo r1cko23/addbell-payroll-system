@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/components/ui/load-error";
 import { askConfirm } from "@/components/ui/confirm-dialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -777,6 +778,8 @@ export default function EmployeesPage() {
               <div className="flex items-center justify-center py-10">
                 <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
               </div>
+            ) : employeesCacheError && !employeesCacheData ? (
+              <LoadError what="the employees" onRetry={() => refreshEmployeesCache({ force: true })} />
             ) : filteredEmployees.length === 0 ? (
               <p className="py-8 text-center text-muted-foreground">
                 {searchTerm ? "No matching employees found." : "No employees yet."}

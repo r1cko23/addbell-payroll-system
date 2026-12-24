@@ -1,6 +1,6 @@
 # TODO
 
-The project's running to-do list. Work it top to bottom, one item at a time. When an item is done, move it to **Done** with the commit. When new work turns up, add it where it belongs by priority. Last updated 2026-12-23.
+The project's running to-do list. Work it top to bottom, one item at a time. When an item is done, move it to **Done** with the commit. When new work turns up, add it where it belongs by priority. Last updated 2026-12-24.
 
 Owner: **Claude** = code or SQL a session can do (production SQL still needs the user to run it in the Supabase SQL Editor, because `apply_migration` is blocked). **You** = needs a real login, a business decision, or HR.
 
@@ -10,7 +10,10 @@ Owner: **Claude** = code or SQL a session can do (production SQL still needs the
 
 ## Next
 
-- **Bring every page to 40/40** (Claude). Scores and all fixes are in [PAGE_AUDIT.md](PAGE_AUDIT.md). First round (wrong pay, lost records) is done; next: failed loads that look empty, pending requests hidden in other weeks, then page by page from the lowest score. Re-score after each round.
+- **Bring every page to 40/40** (Claude). Scores and all fixes are in [PAGE_AUDIT.md](PAGE_AUDIT.md). Rounds 1 (wrong pay, lost records) and 2 (failed loads, requests hidden in other weeks) are done; next is page by page from the lowest score. Serious ones first: saving a rebuilt register still deletes the old payslips before it inserts the new ones, a fund request item with a blank amount saves as ₱0, editing an approved or posted PO returns it to draft without warning, portal leave can't be cancelled, and holidays fall back to a built-in list without saying so when they fail to load.
+- **Audit log** (You). The live database has no `audit_logs` table, so nothing is recorded and the Audit page says so. Decide: create it (a migration) or remove the page.
+- **30 old requests still waiting** (approvers). 11 leave and 7 failure-to-log since Jun 23, and 12 overtime since Jan 12. The approval pages now point to them.
+- **BIR reports** (accountant). The page loads again (it asked for columns that don't exist). Confirm the form name and how 13th month pay is reported before filing anything from it.
 - **Deductions and Allowances pages don't work in production** (You). They use columns or a table the live database lacks. Decide: remove them or rebuild them.
 - **2005-004, Apr 24** (HR). An approved failure-to-log (time in 6:05 AM) has no punches that day. Check if the day was paid.
 
@@ -32,6 +35,8 @@ Owner: **Claude** = code or SQL a session can do (production SQL still needs the
 6. **Leaked-password protection** (You, recheck). You switched it on 2026-11-08, but the security advisor still reported it off at 03:45 UTC. Rerun the advisor in a day; if it still says off, the setting may not have saved or may need the Pro plan.
 
 ## Done
+
+- **Page audit, round 2** (2026-12-24). Pages that fail to load say so and offer Try again instead of looking empty; leave, OT and failure-to-log approvals show requests waiting in other weeks; approving asks first. A failed punch, OT, leave or failure-to-log load now stops Build register (it used to pay zero hours) and the old payslips stay. The register's Tax column shows the saved tax (it always read 0.00; net pay was right). Opening a loan to edit no longer changes its weekly deduction. The workforce dashboard API no longer crashes. See GOTCHAS 6 and 7.
 
 - **Page audit, round 1** (2026-12-23). Leave filed across New Year skips January 1 and the server recounts the days; Time out works on Sunday with an open shift; a failed failure-to-log approval goes back to pending; saving an employee no longer clears clock-in sites that hadn't loaded; reopening a payslip keeps its typed tax and contributions; dashboard counts every open fund request and draft PO; Deactivate, password reset, Cancel cutoff, debit memo approve, paid and remake-file ask first.
 

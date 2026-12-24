@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/components/ui/confirm-dialog";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -74,8 +75,14 @@ export default function PurchaseOrderDetailPage() {
     if (id && canReadPurchaseOrders) void load();
   }, [id, canReadPurchaseOrders, load]);
 
-  const handleStatusChange = async (newStatus: string) => {
+  const handleStatusChange = async (newStatus: "approved" | "posted" | "cancelled") => {
     if (!po) return;
+    const ok = await askConfirm({
+      approved: { title: `Approve ${po.po_number}?`, description: "The printed copy will say P.O. Approved.", confirmLabel: "Approve" },
+      posted: { title: `Post ${po.po_number} to costs?`, description: "Its amount will count in the project's costs, and it can no longer be cancelled here.", confirmLabel: "Post to costs" },
+      cancelled: { title: `Cancel ${po.po_number}?`, description: "It can't be edited, printed or approved after this.", confirmLabel: "Cancel PO", cancelLabel: "Keep it", destructive: true },
+    }[newStatus]);
+    if (!ok) return;
     setActing(true);
     // Ask for the row back: an update that row-level security blocks returns no error, only no row.
     const { data, error } = await supabase
@@ -186,7 +193,7 @@ export default function PurchaseOrderDetailPage() {
               <CardContent className="overflow-x-auto pt-6">
                 <div className="relative mx-auto w-[186mm] overflow-hidden rounded-md border shadow-sm">
                   <div ref={printRef}>
-                    <PurchaseOrderPrint data={{
+                    <PurchaseOrderPrint cancelled={po.status === "cancelled"} approved={po.status === "approved" || po.status === "posted"} data={{
                       ...shown.document,
                       version: shown.version_no,
                       printTimestamp: isCurrent ? new Date().toISOString() : shown.document.printTimestamp,

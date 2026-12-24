@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/components/ui/load-error";
 import { askConfirm } from "@/components/ui/confirm-dialog";
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -139,6 +140,7 @@ export default function EmployeeDetailPage() {
   const [assignments, setAssignments] = useState<ProjectAssignment[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState({ employee: false, assignments: false, attendance: false });
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -165,7 +167,9 @@ export default function EmployeeDetailPage() {
   }, [employeeId]);
 
   const fetchData = async () => {
-    setLoading(true);
+    // Try again on one tab must not unmount the page and lose the open tab.
+    if (employee?.id !== employeeId) setLoading(true);
+    setLoadFailed({ employee: false, assignments: false, attendance: false });
     const [empRes, assignRes, attendRes] = await Promise.all([
       supabase
         .from("employees")
@@ -189,6 +193,12 @@ export default function EmployeeDetailPage() {
       setEmployee(row);
       setClockRequiresOtPunch(row.requires_ot_punch === true);
     }
+    setLoadFailed({
+      // PGRST116: no such row, which really is "not found".
+      employee: Boolean(empRes.error && empRes.error.code !== "PGRST116"),
+      assignments: Boolean(assignRes.error),
+      attendance: Boolean(attendRes.error),
+    });
     setAssignments((assignRes.data as unknown as ProjectAssignment[]) ?? []);
     setAttendance((attendRes.data as unknown as AttendanceRecord[]) ?? []);
     setLoading(false);
@@ -424,7 +434,11 @@ export default function EmployeeDetailPage() {
               Back
             </Button>
           </Link>
-          <p className="text-destructive">Employee not found.</p>
+          {loadFailed.employee ? (
+            <LoadError what="this employee" onRetry={fetchData} />
+          ) : (
+            <p className="text-destructive">Employee not found.</p>
+          )}
         </div>
       </DashboardLayout>
     );
@@ -989,7 +1003,7 @@ export default function EmployeeDetailPage() {
                 <DbMobileBlock className="p-4">
                   {assignments.length === 0 ? (
                     <p className="text-center text-muted-foreground py-6 text-sm">
-                      No project assignments
+                      {loadFailed.assignments ? <LoadError what="the project assignments" onRetry={fetchData} className="py-2" /> : "No project assignments"}
                     </p>
                   ) : (
                     <div className="space-y-2">
@@ -1039,7 +1053,7 @@ export default function EmployeeDetailPage() {
                     {assignments.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={4} className="text-center text-muted-foreground py-6">
-                          No project assignments
+                          {loadFailed.assignments ? <LoadError what="the project assignments" onRetry={fetchData} className="py-2" /> : "No project assignments"}
                         </TableCell>
                       </TableRow>
                     ) : (
@@ -1280,7 +1294,7 @@ export default function EmployeeDetailPage() {
                 <DbMobileBlock className="p-4">
                   {attendance.length === 0 ? (
                     <p className="text-center text-muted-foreground py-6 text-sm">
-                      No attendance records
+                      {loadFailed.attendance ? <LoadError what="the attendance records" onRetry={fetchData} className="py-2" /> : "No attendance records"}
                     </p>
                   ) : (
                     <div className="space-y-2">
@@ -1335,7 +1349,7 @@ export default function EmployeeDetailPage() {
                     {attendance.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={6} className="text-center text-muted-foreground py-6">
-                          No attendance records
+                          {loadFailed.attendance ? <LoadError what="the attendance records" onRetry={fetchData} className="py-2" /> : "No attendance records"}
                         </TableCell>
                       </TableRow>
                     ) : (

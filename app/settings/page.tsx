@@ -1,5 +1,7 @@
 "use client";
 
+import { askConfirm } from "@/components/ui/confirm-dialog";
+import { LoadError } from "@/components/ui/load-error";
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useSessionLoader } from "@/lib/hooks/useSessionLoader";
@@ -183,7 +185,6 @@ export default function SettingsPage() {
   useEffect(() => {
     if (settingsError) {
       console.error("Error loading settings:", settingsError);
-      toast.error("Failed to load settings");
     }
   }, [settingsError]);
 
@@ -422,6 +423,17 @@ export default function SettingsPage() {
     );
   }
 
+  if (settingsError && !settingsData) {
+    return (
+      <DashboardLayout>
+        <div className={cn("w-full", dbPageWrapper)}>
+          <DashboardPageHeader title="Settings" />
+          <LoadError what="the settings" onRetry={() => refreshSettings({ force: true })} />
+        </div>
+      </DashboardLayout>
+    );
+  }
+
   return (
     <DashboardLayout>
       <div className={cn("w-full", dbPageWrapper)}>
@@ -603,7 +615,6 @@ export default function SettingsPage() {
                           <div>
                             <Icon name="User" size={IconSizes.md} className="mx-auto mb-2 opacity-50" />
                             <p>No users found.</p>
-                            <p className="text-xs mt-1">Check browser console for details.</p>
                           </div>
                         )}
                       </td>
@@ -728,6 +739,16 @@ export default function SettingsPage() {
                               <>
                                 <DropdownMenuItem
                                   onClick={async () => {
+                                    const granting = !user.can_access_salary;
+                                    const ok = await askConfirm({
+                                      title: granting ? `Let ${user.full_name} see salaries?` : `Stop ${user.full_name} from seeing salaries?`,
+                                      description: granting
+                                        ? "They will see every employee's pay, payslips and payroll totals."
+                                        : "They will no longer see pay, payslips or payroll totals.",
+                                      confirmLabel: granting ? "Give access" : "Remove access",
+                                      destructive: true,
+                                    });
+                                    if (!ok) return;
                                     try {
                                       const response = await fetch(
                                         "/api/users/update-profile",
@@ -786,6 +807,16 @@ export default function SettingsPage() {
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
                                   onClick={async () => {
+                                    const granting = !user.can_manage_clock_access;
+                                    const ok = await askConfirm({
+                                      title: granting ? `Let ${user.full_name} manage clock access?` : `Stop ${user.full_name} from managing clock access?`,
+                                      description: granting
+                                        ? "They will be able to change where employees are allowed to clock in."
+                                        : "They will no longer be able to change where employees may clock in.",
+                                      confirmLabel: granting ? "Give access" : "Remove access",
+                                      destructive: true,
+                                    });
+                                    if (!ok) return;
                                     try {
                                       const response = await fetch(
                                         "/api/users/update-profile",

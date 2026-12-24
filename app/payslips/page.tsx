@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/components/ui/load-error";
 import { savedGovAmounts, type GovAmounts } from "@/lib/payroll/saved-gov-amounts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -319,6 +320,7 @@ export default function PayslipsPage() {
   const { canRead, loading: permissionsLoading } = usePermissions();
   const hasPayslipsAccess = canAccessSalaryInfo || canRead("payslips");
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [employeesFailed, setEmployeesFailed] = useState(false);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState("");
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(
     null
@@ -750,6 +752,7 @@ export default function PayslipsPage() {
 
   async function loadEmployees() {
     try {
+      setEmployeesFailed(false);
       console.log("Loading employees for payslip generation...");
       const { data, error } = await supabase
         .from("employees")
@@ -828,7 +831,7 @@ export default function PayslipsPage() {
       }
     } catch (error) {
       console.error("Error loading employees:", error);
-      toast.error("Failed to load employees");
+      setEmployeesFailed(true);
       // Set empty array so UI doesn't break
       setEmployees([]);
     } finally {
@@ -3025,7 +3028,9 @@ export default function PayslipsPage() {
                 <Label className="text-xs text-muted-foreground">
                   Employee
                 </Label>
-                {employees.length === 0 ? (
+                {employeesFailed ? (
+                  <LoadError what="the employees" onRetry={loadEmployees} className="py-2" />
+                ) : employees.length === 0 ? (
                   <Button
                     variant="secondary"
                     size="sm"
@@ -3052,7 +3057,9 @@ export default function PayslipsPage() {
                   />
                 )}
                 <Caption className="text-muted-foreground">
-                  {employees.length === 0
+                  {employeesFailed
+                    ? null
+                    : employees.length === 0
                     ? "No employees loaded. Open employees to manage your roster."
                     : "Search and select an employee to view or generate their payslip."}
                 </Caption>

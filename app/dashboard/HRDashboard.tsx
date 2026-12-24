@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/components/ui/load-error";
 import Link from "next/link";
 import { format } from "date-fns";
 import {
@@ -142,6 +143,7 @@ export default function HRDashboard() {
     data,
     loading,
     validating,
+    error,
     refresh,
   } = useSessionQuery<HrDashboardPayload>(
     "hr-dashboard",
@@ -178,6 +180,15 @@ export default function HRDashboard() {
     return (
       <div className="flex items-center justify-center h-64">
         <Icon name="ArrowsClockwise" size={IconSizes.lg} className="animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (error && !data) {
+    return (
+      <div className={cn("w-full", dbPageWrapper)}>
+        <DashboardPageHeader title="Workforce overview" />
+        <LoadError what="the dashboard" note="Requests may be waiting for you. Try again to see them." onRetry={() => refresh({ force: true })} />
       </div>
     );
   }

@@ -98,9 +98,10 @@ export async function sessionFetchJson<T>(
     headers,
     cache: "no-store",
   });
-  const json = (await res.json()) as T & { error?: string };
-  if (!res.ok) {
-    throw new Error(json.error || `Request failed (${res.status})`);
+  // A gateway error page is not JSON; people must not see a parser message.
+  const json = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
+  if (!res.ok || json === null) {
+    throw new Error(json?.error || `Request failed (${res.status})`);
   }
   sessionCacheSet(key, json);
   return json;

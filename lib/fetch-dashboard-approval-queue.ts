@@ -67,6 +67,9 @@ async function loadGroupMaps(supabase: SupabaseClient): Promise<GroupMaps> {
     supabase.from("overtime_groups").select("id, name, approver_id").eq("is_active", true),
   ]);
 
+  const failed = employeesRes.error ?? groupsRes.error;
+  if (failed) throw new Error(failed.message);
+
   const groupNameById: Record<string, string> = {};
   const approverIdByGroupName: Record<string, string> = {};
   (groupsRes.data || []).forEach((g) => {
@@ -284,7 +287,7 @@ export async function fetchDashboardApprovalQueueItems(
     .order("created_at", { ascending: false });
 
   if (leaveRowsError) {
-    console.error("Dashboard leave queue fetch failed:", leaveRowsError);
+    throw new Error(leaveRowsError.message);
   }
 
   (leaveRows || []).forEach((row) => {
@@ -309,13 +312,15 @@ export async function fetchDashboardApprovalQueueItems(
     });
   });
 
-  const { data: otRows } = await supabase
+  const { data: otRows, error: otRowsError } = await supabase
     .from("overtime_requests")
     .select(
       "id, employee_id, status, ot_date, start_time, end_time, reason, project_manager_id, account_manager_id, created_at"
     )
     .eq("status", "pending")
     .order("created_at", { ascending: false });
+
+  if (otRowsError) throw new Error(otRowsError.message);
 
   (otRows || []).forEach((row) => {
     if (!includeOt(row, ctx, maps)) return;
@@ -340,13 +345,15 @@ export async function fetchDashboardApprovalQueueItems(
     });
   });
 
-  const { data: ftlRows } = await supabase
+  const { data: ftlRows, error: ftlRowsError } = await supabase
     .from("failure_to_log")
     .select(
       "id, employee_id, status, missed_date, entry_type, reason, actual_clock_in_time, actual_clock_out_time, account_manager_id, created_at"
     )
     .eq("status", "pending")
     .order("created_at", { ascending: false });
+
+  if (ftlRowsError) throw new Error(ftlRowsError.message);
 
   (ftlRows || []).forEach((row) => {
     if (!includeFtl(row, ctx, maps)) return;

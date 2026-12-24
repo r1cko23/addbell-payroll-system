@@ -159,10 +159,10 @@ function validateDetailRows(rows: DetailRow[]): string | null {
   const invalidAmountIndex = rows.findIndex((row) => {
     if (!row.amount.trim()) return false;
     const amount = Number(row.amount);
-    return !Number.isFinite(amount) || amount < 0;
+    return !Number.isFinite(amount) || amount <= 0;
   });
   if (invalidAmountIndex >= 0) {
-    return `Item ${invalidAmountIndex + 1} has an invalid amount.`;
+    return `Item ${invalidAmountIndex + 1} needs an amount above 0.`;
   }
 
   return null;

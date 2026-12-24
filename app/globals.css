@@ -376,6 +376,11 @@
   }
 }
 
+/* `hidden` must win over layout classes like `grid` on the same element. */
+[hidden]:not([hidden="until-found"]) {
+  display: none !important;
+}
+
 @layer base {
   * {
     border-color: hsl(var(--border));

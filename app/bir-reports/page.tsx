@@ -9,9 +9,10 @@
  * - Alphalist of Employees (AOE) - Per Employee Breakdown
  */
 
+import { LoadError } from "@/components/ui/load-error";
 import { toast } from "sonner";
 import { COMPANY_ADDRESS, COMPANY_LEGAL_NAME } from "@/lib/company";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import {
@@ -29,7 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatCurrency } from "@/utils/format";
-import { format, startOfYear, endOfYear } from "date-fns";
+import { format } from "date-fns";
 import { useUserRole } from "@/lib/hooks/useUserRole";
 import { useRouter } from "next/navigation";
 import * as XLSX from "xlsx-js-style";
@@ -73,6 +74,8 @@ export default function BIRReportsPage() {
   const { isManagement, isHR, loading: roleLoading } = useUserRole();
   const supabase = createClient();
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const latestLoad = useRef(0);
   const [year, setYear] = useState(new Date().getFullYear());
   const [employeeData, setEmployeeData] = useState<EmployeeBIRData[]>([]);
   const [summary, setSummary] = useState<BIRSummary | null>(null);
@@ -92,13 +95,17 @@ export default function BIRReportsPage() {
   }, [year, isManagement, isHR]);
 
   async function fetchBIRData() {
+    // A slow reply for one year must not land under another.
+    const load = ++latestLoad.current;
     setLoading(true);
+    setLoadFailed(false);
+    setEmployeeData([]);
+    setSummary(null);
     try {
-      const yearStart = startOfYear(new Date(year, 0, 1));
-      const yearEnd = endOfYear(new Date(year, 0, 1));
-
-      // Fetch all payslips for the year
-      const { data: payslips, error: payslipsError } = await supabase
+      const payslips: any[] = [];
+      // A select returns at most 1,000 rows, and a year of weekly payslips can pass that.
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase
         .from("payslips")
         .select(
           `
@@ -117,29 +124,32 @@ export default function BIRReportsPage() {
           employees(
             employee_id,
             full_name,
-            tin_number,
+            tin,
             sss_number,
             philhealth_number,
             pagibig_number,
             address,
-            birth_date,
-            gender
+            date_of_birth,
+            sex
           )
         `
         )
-        .gte("period_start", yearStart.toISOString().split("T")[0])
-        .lte("period_end", yearEnd.toISOString().split("T")[0])
+        .gte("period_start", `${year}-01-01`)
+        .lte("period_end", `${year}-12-31`)
         // Payslips count once their payroll run is finalized.
-        .eq("payroll_runs.status", "finalized");
-
-      if (payslipsError) {
-        throw payslipsError;
+        .eq("payroll_runs.status", "finalized")
+        .order("id")
+        .range(from, from + 999);
+        if (error) throw error;
+        payslips.push(...(data ?? []));
+        if ((data ?? []).length < 1000) break;
       }
+      if (load !== latestLoad.current) return;
 
       // Aggregate data per employee
       const employeeMap = new Map<string, EmployeeBIRData>();
 
-      (payslips || []).forEach((payslip: any) => {
+      payslips.forEach((payslip: any) => {
         const empId = payslip.employee_id;
         const employee = payslip.employees;
 
@@ -147,13 +157,13 @@ export default function BIRReportsPage() {
           employeeMap.set(empId, {
             employee_id: employee?.employee_id || "",
             full_name: employee?.full_name || "Unknown",
-            tin_number: employee?.tin_number || null,
+            tin_number: employee?.tin || null,
             sss_number: employee?.sss_number || null,
             philhealth_number: employee?.philhealth_number || null,
             pagibig_number: employee?.pagibig_number || null,
             address: employee?.address || null,
-            birth_date: employee?.birth_date || null,
-            gender: employee?.gender || null,
+            birth_date: employee?.date_of_birth || null,
+            gender: employee?.sex?.toLowerCase() || null,
             ytd_gross_compensation: 0,
             ytd_taxable_compensation: 0,
             ytd_tax_withheld: 0,
@@ -221,11 +231,9 @@ export default function BIRReportsPage() {
       setSummary(summaryData);
     } catch (error) {
       console.error("Error fetching BIR data:", error);
-      toast.error(
-        `Could not load BIR data: ${error instanceof Error ? error.message : "unknown error"}`
-      );
+      if (load === latestLoad.current) setLoadFailed(true);
     } finally {
-      setLoading(false);
+      if (load === latestLoad.current) setLoading(false);
     }
   }
 
@@ -271,7 +279,7 @@ export default function BIRReportsPage() {
       [""],
       ["ADDITIONAL INFORMATION:"],
       ["Total Payslips:", employee.payslip_count],
-      ["Period Type:", "Bi-monthly"],
+      ["Period Type:", "Weekly"],
     ];
 
     const ws = XLSX.utils.aoa_to_sheet(wsData);
@@ -541,7 +549,7 @@ export default function BIRReportsPage() {
     XLSX.writeFile(wb, `BIR-Alphalist-${year}.xlsx`);
   }
 
-  if (roleLoading || loading) {
+  if (roleLoading) {
     return (
       <DashboardLayout>
         <div className="flex items-center justify-center h-64">
@@ -575,26 +583,38 @@ export default function BIRReportsPage() {
             <HStack gap="4" align="end">
               <VStack gap="2" align="start" className="flex-1">
                 <Label htmlFor="year">Year</Label>
-                <Input
+                <select
                   id="year"
-                  type="number"
                   value={year}
-                  onChange={(e) => setYear(parseInt(e.target.value) || new Date().getFullYear())}
-                  min="2020"
-                  max={new Date().getFullYear() + 1}
-                  className="w-full sm:w-48"
-                />
+                  onChange={(e) => setYear(Number(e.target.value))}
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:w-48"
+                >
+                  {Array.from({ length: new Date().getFullYear() - 2019 }, (_, i) => new Date().getFullYear() - i).map((y) => (
+                    <option key={y} value={y}>{y}</option>
+                  ))}
+                </select>
               </VStack>
-              <Button onClick={fetchBIRData} disabled={loading}>
-                <Icon name="MagnifyingGlass" size={IconSizes.sm} />
-                Load Data
-              </Button>
             </HStack>
           </CardContent>
         </Card>
 
+        {loading ? (
+          <p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading {year} payslips...</p>
+        ) : loadFailed ? (
+          <Card>
+            <LoadError what={`the ${year} payslips`} onRetry={fetchBIRData} />
+          </Card>
+        ) : null}
+
+        {summary && summary.total_employees > 0 ? (
+          <p role="note" className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+            13th month pay is not included yet, because it is paid through Payout runs. Have your accountant check these
+            figures before you file.
+          </p>
+        ) : null}
+
         {/* Summary Card */}
-        {summary && (
+        {summary && summary.total_employees > 0 && (
           <CardSection title="BIR Form 1604E - Annual Summary" description={`Year ${year}`}>
             <VStack gap="4">
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
@@ -640,12 +660,12 @@ export default function BIRReportsPage() {
         {/* Export Options */}
         <CardSection title="Export Reports" description="Generate BIR-compliant reports.">
           <VStack gap="3">
-            <Button onClick={generateAlphalist} className="w-full sm:w-auto" variant="secondary">
+            <Button onClick={generateAlphalist} disabled={employeeData.length === 0} className="w-full sm:w-auto" variant="secondary">
               <Icon name="FileCsv" size={IconSizes.sm} />
               Download Alphalist of Employees (AOE)
             </Button>
             <BodySmall className="text-muted-foreground">
-              Generates a CSV file with per-employee breakdown for the selected year
+              Generates an Excel file with per-employee breakdown for the selected year
             </BodySmall>
           </VStack>
         </CardSection>
@@ -709,7 +729,7 @@ export default function BIRReportsPage() {
           </CardSection>
         )}
 
-        {employeeData.length === 0 && !loading && (
+        {employeeData.length === 0 && !loading && !loadFailed && (
           <Card>
             <CardContent className="p-8 text-center">
               <BodySmall className="text-muted-foreground">

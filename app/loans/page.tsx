@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/components/ui/load-error";
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useSessionLoader } from "@/lib/hooks/useSessionLoader";
@@ -188,21 +189,6 @@ export default function LoansPage() {
       toast.error("Failed to load loans");
     }
   }, [loansError]);
-
-  // Auto-calculate weekly deduction when original balance or total terms change (e.g. 4 weeks per month)
-  useEffect(() => {
-    const originalBalance = parseFloat(formData.original_balance) || 0;
-    const totalTerms = parseInt(formData.total_terms) || 0;
-
-    if (originalBalance > 0 && totalTerms > 0) {
-      const weeksTotal = totalTerms * 4; // approximate: 4 weeks per month
-      const calculatedWeekly = originalBalance / weeksTotal;
-      setFormData((prev) => ({
-        ...prev,
-        weekly_deduction_amount: calculatedWeekly.toFixed(2),
-      }));
-    }
-  }, [formData.original_balance, formData.total_terms]);
 
   async function loadEmployees() {
     try {
@@ -702,14 +688,12 @@ export default function LoansPage() {
         return;
       }
 
-      // Update loan status with updated_by for audit trail
       const { error } = await supabase
         // @ts-ignore - employee_loans table type may not be in generated types
         .from("employee_loans")
         // @ts-ignore - employee_loans table type may not be in generated types
         .update({
           is_active: !loan.is_active,
-          updated_by: userData.user.id,
         })
         .eq("id", loan.id);
 
@@ -1038,6 +1022,8 @@ export default function LoansPage() {
                 <div className="text-center py-8 text-muted-foreground">
                   Loading loans...
                 </div>
+              ) : loansError ? (
+                <LoadError what="the loans" onRetry={() => refreshLoans({ force: true })} />
               ) : filteredLoans.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
                   No loans found
@@ -1102,7 +1088,7 @@ export default function LoansPage() {
                         <TableHead>Loan Type</TableHead>
                         <TableHead>Original Balance</TableHead>
                         <TableHead>Current Balance</TableHead>
-                        <TableHead>Monthly Payment</TableHead>
+                        <TableHead>Weekly deduction</TableHead>
                         <TableHead>Terms</TableHead>
                         <TableHead>Effectivity Date</TableHead>
                         <TableHead>Cutoff</TableHead>
@@ -1794,7 +1780,7 @@ export default function LoansPage() {
                       </div>
                       <div>
                         <BodySmall className="text-muted-foreground">
-                          Monthly Payment
+                          Weekly deduction
                         </BodySmall>
                         <div className="font-semibold">
                           {formatCurrency(

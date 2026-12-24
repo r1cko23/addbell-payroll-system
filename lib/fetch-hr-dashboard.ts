@@ -101,6 +101,16 @@ function getManilaDayStartIso(): string {
   return new Date(`${year}-${month}-${day}T00:00:00+08:00`).toISOString();
 }
 
+/** A count that failed must not show as 0: approvers would read it as "nothing waiting". */
+async function allLoaded<T extends readonly PromiseLike<{ error: { message: string } | null }>[]>(
+  queries: readonly [...T]
+): Promise<{ -readonly [K in keyof T]: Awaited<T[K]> }> {
+  const results = await Promise.all(queries);
+  const failed = results.find((result) => result.error);
+  if (failed?.error) throw new Error(failed.error.message);
+  return results as { -readonly [K in keyof T]: Awaited<T[K]> };
+}
+
 async function fetchCurrentlyClockedInForEmployees(
   supabase: SupabaseClient,
   activeEmployeesList: ActiveEmployeeLite[]
@@ -116,8 +126,7 @@ async function fetchCurrentlyClockedInForEmployees(
     .order("punched_at", { ascending: true });
 
   if (punchesError) {
-    console.error("Failed to load current clock-ins:", punchesError);
-    return [];
+    throw new Error(punchesError.message);
   }
 
   const latestPunchByEmployee = new Map<
@@ -220,8 +229,7 @@ export async function loadHrDashboardPayload(
         .in("overtime_group_id", approverGroupIds);
 
       if (teamEmpsError) {
-        console.error("Failed to load team employees:", teamEmpsError);
-        currentlyClockedIn = [];
+        throw new Error(teamEmpsError.message);
       } else {
         currentlyClockedIn = await fetchCurrentlyClockedInForEmployees(
           supabase,
@@ -231,7 +239,7 @@ export async function loadHrDashboardPayload(
     }
   } else {
     const [{ count: total }, { count: active }, { data: allEmps }] =
-      await Promise.all([
+      await allLoaded([
         supabase.from("employees").select("*", { count: "exact", head: true }),
         supabase
           .from("employees")
@@ -248,7 +256,7 @@ export async function loadHrDashboardPayload(
     totalEmployees = total || 0;
     activeEmployees = active || 0;
 
-    const [{ count: pendingLeave }] = await Promise.all([
+    const [{ count: pendingLeave }] = await allLoaded([
       supabase
         .from("leave_requests")
         .select("id", { count: "exact", head: true })
@@ -259,7 +267,7 @@ export async function loadHrDashboardPayload(
       { count: pendingOTProjectManagerId },
       { count: pendingOTAccountManagerId },
       { count: pendingOTBothIds },
-    ] = await Promise.all([
+    ] = await allLoaded([
       supabase
         .from("overtime_requests")
         .select("id", { count: "exact", head: true })
@@ -283,7 +291,7 @@ export async function loadHrDashboardPayload(
       (pendingOTAccountManagerId ?? 0) -
       (pendingOTBothIds ?? 0);
 
-    const [{ count: pendingFTL }] = await Promise.all([
+    const [{ count: pendingFTL }] = await allLoaded([
       supabase
         .from("failure_to_log")
         .select("id", { count: "exact", head: true })
@@ -299,7 +307,7 @@ export async function loadHrDashboardPayload(
       { count: allPendingLeave },
       { count: allPendingOt },
       { count: allPendingFtl },
-    ] = await Promise.all([
+    ] = await allLoaded([
       supabase
         .from("leave_requests")
         .select("id", { count: "exact", head: true })
@@ -379,7 +387,7 @@ export async function loadHrDashboardPayload(
     { count: managerLeavePending },
     { count: managerOTProjectManagerNullAccountManagerNull },
     { count: managerFTLPending },
-  ] = await Promise.all([
+  ] = await allLoaded([
     leaveManagerCountQuery,
     otManagerCountQuery,
     ftlManagerCountQuery,

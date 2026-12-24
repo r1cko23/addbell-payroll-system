@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/components/ui/load-error";
 import { useEffect, useState, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { creditNightDiffHours, creditOvertimeHours, creditWorkHoursHalfHour } from "@/utils/overtime";
@@ -282,6 +283,7 @@ type TimesheetAttendanceCachePayload = {
 
 export default function TimesheetPage() {
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [employeesFailed, setEmployeesFailed] = useState(false);
   const [officeLocations, setOfficeLocations] = useState<OfficeLocation[]>([]);
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(
     null
@@ -395,12 +397,19 @@ export default function TimesheetPage() {
 
   const {
     data: attendanceCacheData,
+    error: attendanceError,
     refresh: refreshAttendanceCache,
   } = useSessionLoader<TimesheetAttendanceCachePayload>(
     timesheetCacheKey,
     async () => loadAttendanceData(),
     { enabled: Boolean(timesheetCacheKey) }
   );
+
+  // Until this person's week has loaded, the days on hand belong to someone or some week else.
+  const attendanceReady =
+    attendanceCacheData?.employeeId === selectedEmployee?.id &&
+    attendanceCacheData?.periodStart === periodStartStr &&
+    attendanceCacheData?.periodEnd === periodEndStr;
 
   useEffect(() => {
     if (!groupsLoading && !roleLoading) {
@@ -482,6 +491,7 @@ export default function TimesheetPage() {
 
   async function loadInitialData() {
     try {
+      setEmployeesFailed(false);
       // Load employees (schema: employment_type, no overtime_group_id)
       const { data: empData, error: empError } = await supabase
         .from("employees")
@@ -510,7 +520,7 @@ export default function TimesheetPage() {
       setHolidays(formattedHolidays);
     } catch (error) {
       console.error("Error loading data:", error);
-      toast.error("Failed to load data");
+      setEmployeesFailed(true);
     } finally {
       setLoading(false);
     }
@@ -592,7 +602,8 @@ export default function TimesheetPage() {
         .eq("status", "approved");
 
       if (ftlError) {
-        console.warn("Error loading approved failure-to-log requests:", ftlError);
+        // Hours without these would be wrong, so show the load error instead.
+        throw ftlError;
       }
       const approvedFtlData = (ftlData || []) as FailureToLogRequest[];
 
@@ -610,12 +621,8 @@ export default function TimesheetPage() {
         .lte("ot_date", periodEndStr)
         .in("status", ["approved", "approved_by_manager", "approved_by_hr"]);
 
-      let otData: any[] = [];
-      if (otError) {
-        console.warn("Error loading OT requests:", otError);
-      } else {
-        otData = otRequests || [];
-      }
+      if (otError) throw otError;
+      const otData: any[] = otRequests || [];
 
       const ftlAsSessions = buildClockEntriesFromApprovedFtl(
         approvedFtlData,
@@ -749,14 +756,7 @@ export default function TimesheetPage() {
         .gte("end_date", leaveLookbackStartStr)
         .in("status", ["approved_by_manager", "approved_by_hr"]);
 
-      if (leaveError) {
-        console.warn("Error loading leave requests:", leaveError);
-        // Continue without leave data
-      }
-
-      if (leaveError) {
-        console.warn("Error loading leave requests:", leaveError);
-      }
+      if (leaveError) throw leaveError;
 
       console.log("Loaded leave requests:", leaveData?.length || 0);
       if (leaveData && leaveData.length > 0) {
@@ -835,9 +835,6 @@ export default function TimesheetPage() {
         details: error?.details,
         hint: error?.hint,
       });
-      toast.error(
-        `Failed to load attendance data: ${error?.message || "Unknown error"}`
-      );
       throw error;
     }
   }
@@ -1989,6 +1986,9 @@ export default function TimesheetPage() {
         <CardSection>
           <VStack gap="2" align="start">
             <label className="font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground">Select employee</label>
+            {employeesFailed ? (
+              <LoadError what="the employees" onRetry={loadInitialData} className="py-2" />
+            ) : null}
             <EmployeeSearchSelect
               employees={employees.map((e) => ({
                 id: e.id,
@@ -2010,7 +2010,16 @@ export default function TimesheetPage() {
         </CardSection>
 
         {/* Attendance Table */}
-        {selectedEmployee && (
+        {selectedEmployee && !attendanceReady && (
+          <CardSection>
+            {attendanceError ? (
+              <LoadError what="this timesheet" onRetry={() => refreshAttendanceCache({ force: true })} />
+            ) : (
+              <p role="status" className="py-10 text-center text-sm text-muted-foreground">Loading timesheet...</p>
+            )}
+          </CardSection>
+        )}
+        {selectedEmployee && attendanceReady && (
           <CardSection>
             <DbMobileBlock>
               <div className="space-y-2">

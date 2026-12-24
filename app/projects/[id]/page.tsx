@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/components/ui/load-error";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -88,6 +89,7 @@ export default function ProjectDetailPage() {
   const [fundRequests, setFundRequests] = useState<FundRequestBrief[]>([]);
   const [purchaseOrders, setPurchaseOrders] = useState<POBrief[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [isProgressDialogOpen, setIsProgressDialogOpen] = useState(false);
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -145,6 +147,7 @@ export default function ProjectDetailPage() {
   const fetchProjectData = async () => {
     try {
       setLoading(true);
+      setLoadFailed(false);
       const [projRes, assignRes, progRes, frRes, poRes, jobsRes] = await Promise.all([
         supabase.from("projects").select("*, clients:client_id ( name )").eq("id", projectId).single(),
         supabase.from("project_assignments").select("*, employees:employee_id ( company_id_no, first_name, last_name )").eq("project_id", projectId).order("start_date", { ascending: false }),
@@ -157,7 +160,11 @@ export default function ProjectDetailPage() {
           .eq("project_id", projectId),
       ]);
 
-      if (projRes.error) throw projRes.error;
+      // PGRST116: no such row, which really is "not found".
+      if (projRes.error?.code === "PGRST116") return;
+      // A missing list would also make the cost and profit wrong.
+      const failed = [projRes, assignRes, progRes, frRes, poRes, jobsRes].find((res) => res.error);
+      if (failed?.error) throw failed.error;
       setProject(projRes.data as Project);
       setLinkedPoReference(
         projectDetailPoReference(
@@ -168,7 +175,7 @@ export default function ProjectDetailPage() {
       setProgressHistory(progRes.data ?? []);
       setFundRequests((frRes.data as unknown as FundRequestBrief[]) ?? []);
       setPurchaseOrders((poRes.data as unknown as POBrief[]) ?? []);
-    } catch (error) { toast.error("Failed to load project data"); console.error(error); } finally { setLoading(false); }
+    } catch (error) { setLoadFailed(true); console.error(error); } finally { setLoading(false); }
   };
 
   const handleUpdateProgress = async (e: React.FormEvent) => {
@@ -181,8 +188,12 @@ export default function ProjectDetailPage() {
       created_by: profile?.id || null,
     } as never);
     if (error) { toast.error(error.message); return; }
-    await supabase.from("projects").update({ progress_percentage: val } as never).eq("id", projectId);
-    toast.success("Progress updated.");
+    const { data: updated, error: updateError } = await supabase.from("projects").update({ progress_percentage: val } as never).eq("id", projectId).select("id");
+    if (updateError || !updated?.length) {
+      toast.error("The entry was added to the history, but the project's percentage did not change. Ask an admin to check your access.");
+    } else {
+      toast.success("Progress updated.");
+    }
     setIsProgressDialogOpen(false);
     setProgressPercentage(""); setProgressDate(format(new Date(), "yyyy-MM-dd")); setProgressMilestone(""); setProgressNotes("");
     fetchProjectData();
@@ -256,6 +267,14 @@ export default function ProjectDetailPage() {
   const profitMargin = project?.contract_value ? (profit / project.contract_value) * 100 : 0;
 
   if (loading || profileLoading) return <DashboardLayout><div className="animate-pulse h-8 w-48 bg-muted rounded" /></DashboardLayout>;
+  if (loadFailed) return (
+    <DashboardLayout>
+      <div className={cn("w-full", dbPageWrapper)}>
+        <Link href="/projects"><Button variant="ghost"><ArrowLeft className="h-4 w-4 mr-2" />Back</Button></Link>
+        <Card><LoadError what="this project" onRetry={fetchProjectData} /></Card>
+      </div>
+    </DashboardLayout>
+  );
   if (!project) return (
     <DashboardLayout>
       <div className={cn("w-full", dbPageWrapper)}>

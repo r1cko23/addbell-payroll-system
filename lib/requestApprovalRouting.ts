@@ -1,4 +1,4 @@
-"use client";
+// No "use client" here: the dashboard API imports this file too, and the directive makes these functions uncallable there.
 
 export type InitialApproverRole = "hr" | "operations_manager";
 

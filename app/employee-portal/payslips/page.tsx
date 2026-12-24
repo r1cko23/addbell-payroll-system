@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/components/ui/load-error";
 import { useEffect, useMemo, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -305,7 +306,11 @@ export default function EmployeePayslipsPage() {
           ) : null}
         </div>
 
-        {payslips.length === 0 ? (
+        {payslipsError && payslips.length === 0 ? (
+          <Card>
+            <LoadError what="your payslips" onRetry={() => refreshPayslips({ force: true })} />
+          </Card>
+        ) : payslips.length === 0 ? (
             <Card>
               <CardContent className="py-16 text-center">
                 <VStack gap="4" align="center">

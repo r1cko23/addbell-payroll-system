@@ -195,7 +195,7 @@ export async function POST(req: NextRequest) {
       string,
       { inTime: string | null; outTime: string | null; sourceId: string }
     >();
-    const { data: approvedFtlRows } = await admin
+    const { data: approvedFtlRows, error: approvedFtlErr } = await admin
       .from("failure_to_log")
       .select(
         "id, employee_id, missed_date, actual_clock_in_time, actual_clock_out_time, entry_type, status"
@@ -203,6 +203,7 @@ export async function POST(req: NextRequest) {
       .in("employee_id", employeeIds)
       .gte("missed_date", cutoffStart)
       .lte("missed_date", cutoffEnd);
+    if (approvedFtlErr) throw approvedFtlErr;
 
     (approvedFtlRows || []).forEach((row: any) => {
       if (normalizeValue(row.status) !== "approved") return;
@@ -232,12 +233,13 @@ export async function POST(req: NextRequest) {
 
     const approvedOtByEmployeeDate = new Map<string, Map<string, number>>();
     const approvedNdRawByEmployeeDate = new Map<string, Map<string, number>>();
-    const { data: approvedOtRows } = await admin
+    const { data: approvedOtRows, error: approvedOtErr } = await admin
       .from("overtime_requests")
       .select("employee_id, ot_date, end_date, start_time, end_time, total_hours, status")
       .in("employee_id", employeeIds)
       .gte("ot_date", cutoffStart)
       .lte("ot_date", cutoffEnd);
+    if (approvedOtErr) throw approvedOtErr;
 
     fillMissingFtlClockOutsFromApprovedOtByEmployeeDate(
       approvedFtlByEmployeeDate,
@@ -279,13 +281,14 @@ export async function POST(req: NextRequest) {
       leaveLookback.getDate() - HOLIDAY_ELIGIBILITY_LOOKBACK_DAYS
     );
     const leaveLookbackStr = format(leaveLookback, "yyyy-MM-dd");
-    const { data: approvedLeaveRows } = await admin
+    const { data: approvedLeaveRows, error: approvedLeaveErr } = await admin
       .from("leave_requests")
       .select(APPROVED_LEAVE_COLUMNS)
       .in("employee_id", employeeIds)
       .lte("start_date", cutoffEnd)
       .gte("end_date", leaveLookbackStr)
       .in("status", ["approved_by_manager", "approved_by_hr"]);
+    if (approvedLeaveErr) throw approvedLeaveErr;
     const leaveRowsByEmployee = new Map<string, any[]>();
     (approvedLeaveRows || []).forEach((row: any) => {
       if (!row.employee_id) return;
@@ -311,14 +314,6 @@ export async function POST(req: NextRequest) {
       .eq("payroll_run_id", payroll_run_id);
     if (oldErr) throw oldErr;
     const oldByEmployee = new Map<string, any>(((oldSlips ?? []) as any[]).map((o) => [o.employee_id, o]));
-
-    // Replace existing payslips for this run (draft regen).
-    // Important: If RLS blocks this delete, we must fail; otherwise the UI will appear to "reuse cached" rows.
-    const { error: deleteErr } = await admin
-      .from("payslips")
-      .delete()
-      .eq("payroll_run_id", payroll_run_id);
-    if (deleteErr) throw deleteErr;
 
     await applyAllStaleBundyAutoClockOutsForEmployees(
       admin,
@@ -518,13 +513,14 @@ export async function POST(req: NextRequest) {
         const half = semiMonthlyPeriodIndex(periodEndTuesday);
 
         // Fetch existing payslips for same month to compute prior gross+tax in this semi-month.
-        const { data: monthRows } = await (admin as any)
+        const { data: monthRows, error: monthErr } = await (admin as any)
           .from("payslips")
           .select("gross_pay, adjustment_amount, period_end, deductions_breakdown")
           .eq("employee_id", e.id)
           .gte("period_end", format(startM, "yyyy-MM-dd"))
           .lte("period_end", format(endM, "yyyy-MM-dd"));
 
+        if (monthErr) throw monthErr;
         let grossOther = 0;
         let taxPrior = 0;
         for (const row of monthRows || []) {
@@ -597,12 +593,21 @@ export async function POST(req: NextRequest) {
         {
           success: false,
           error:
-            "No payslips were generated. Ensure time entries exist for this cutoff.",
+            "No payslips were generated. Payslips built earlier were kept. Ensure time entries exist for this cutoff.",
           skipped,
         },
         { status: 400 }
       );
     }
+
+    // Replace existing payslips for this run (draft regen), only now that every new one is computed:
+    // a failed load above must not leave the run empty.
+    // Important: If RLS blocks this delete, we must fail; otherwise the UI will appear to "reuse cached" rows.
+    const { error: deleteErr } = await admin
+      .from("payslips")
+      .delete()
+      .eq("payroll_run_id", payroll_run_id);
+    if (deleteErr) throw deleteErr;
 
     // Upsert makes regenerate idempotent even if deletes are partially blocked by policies.
     const { error: insertErr } = await admin

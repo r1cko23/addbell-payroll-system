@@ -547,6 +547,7 @@ export default function LeaveRequestPage() {
     } catch (error) {
       console.error("Error submitting leave request:", error);
       toast.error("No connection, so we can't tell if your request was sent. Check your list of requests before trying again.");
+      void refreshLeaveRequests({ force: true });
       return;
     } finally {
       setSubmitting(false);

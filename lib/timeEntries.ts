@@ -675,7 +675,7 @@ export async function fetchProjectTimeSessionsForEmployee(
   endIso: string,
   getDateInManila: (iso: string) => string = getDateInManilaDefault
 ): Promise<TimeEntrySession[]> {
-  const { data: rows } = await supabase
+  const { data: rows, error } = await supabase
     .from("project_time_entries")
     .select("id, project_id, employee_id, clock_in, clock_out, regular_hours, total_hours")
     .eq("employee_id", employeeId)
@@ -683,6 +683,8 @@ export async function fetchProjectTimeSessionsForEmployee(
     .lte("clock_in", endIso)
     .not("clock_out", "is", null)
     .order("clock_in", { ascending: true });
+  // Empty would read as "did not work" and pay nothing for those hours.
+  if (error) throw new Error(`Could not load project time: ${error.message}`);
   const list = (rows || []) as Array<{
     id: string;
     project_id: string;
@@ -720,13 +722,14 @@ export async function fetchSessionsForEmployee(
   getDateInManila: (iso: string) => string = getDateInManilaDefault
 ): Promise<TimeEntrySession[]> {
   const punchFetchEnd = extendCutoffPeriodEndForPunchFetch(new Date(endIso)).toISOString();
-  const { data: punches } = await supabase
+  const { data: punches, error } = await supabase
     .from("time_entries")
     .select("id, employee_id, punch_type, punched_at, lat, lng, device_info, source, office_location_id")
     .eq("employee_id", employeeId)
     .gte("punched_at", startIso)
     .lte("punched_at", punchFetchEnd)
     .order("punched_at", { ascending: true });
+  if (error) throw new Error(`Could not load punches: ${error.message}`);
   const list = (punches || []) as TimeEntryPunch[];
   return filterOfficialBundySessions(
     punchesToSessions(list, getDateInManila).map((s) => ({
@@ -817,19 +820,23 @@ export async function fetchSessionsInRange(
   options?: { employeeId?: string; statusFilter?: string }
 ): Promise<TimeEntrySession[]> {
   const punchFetchEnd = extendCutoffPeriodEndForPunchFetch(new Date(endIso)).toISOString();
-  let query = supabase
-    .from("time_entries")
-    .select("id, employee_id, punch_type, punched_at, lat, lng, device_info, source, office_location_id")
-    .gte("punched_at", startIso)
-    .lte("punched_at", punchFetchEnd)
-    .order("punched_at", { ascending: true });
-
-  if (options?.employeeId) {
-    query = query.eq("employee_id", options.employeeId);
+  const list: TimeEntryPunch[] = [];
+  // The database returns at most 1,000 rows per request, so read every page.
+  for (let from = 0; ; from += 1000) {
+    let query = supabase
+      .from("time_entries")
+      .select("id, employee_id, punch_type, punched_at, lat, lng, device_info, source, office_location_id")
+      .gte("punched_at", startIso)
+      .lte("punched_at", punchFetchEnd)
+      .order("punched_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + 999);
+    if (options?.employeeId) query = query.eq("employee_id", options.employeeId);
+    const { data: punches, error } = await query;
+    if (error) throw new Error(`Could not load punches: ${error.message}`);
+    list.push(...((punches || []) as TimeEntryPunch[]));
+    if ((punches || []).length < 1000) break;
   }
-
-  const { data: punches } = await query;
-  const list = (punches || []) as TimeEntryPunch[];
 
   const byEmployee = new Map<string, TimeEntryPunch[]>();
   list.forEach((p) => {

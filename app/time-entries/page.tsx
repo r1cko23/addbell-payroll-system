@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/components/ui/load-error";
 import Link from "next/link";
 import { useState, useEffect, useMemo, Fragment } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -156,7 +157,6 @@ export default function TimeEntriesPage() {
   });
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedEntry, setSelectedEntry] = useState<TimeEntry | null>(null);
-  const [hrNotes, setHrNotes] = useState("");
   const [officeLocations, setOfficeLocations] = useState<OfficeLocation[]>([]);
   const [holidays, setHolidays] = useState<HolidayEntry[]>([]);
   const [employeeInfoMap, setEmployeeInfoMap] = useState<Map<string, { employee_type: string | null; restDays: Map<string, boolean> }>>(new Map());
@@ -205,6 +205,7 @@ export default function TimeEntriesPage() {
   const {
     data: timeEntriesCacheData,
     loading: entriesLoading,
+    error: entriesError,
     refresh: refreshTimeEntriesCache,
   } = useSessionLoader<TimeEntriesCachePayload>(
     timeEntriesCacheKey,
@@ -213,6 +214,13 @@ export default function TimeEntriesPage() {
   );
 
   const loading = userLoading || groupsLoading || roleLoading || entriesLoading;
+  const loadFailed = Boolean(entriesError && !timeEntriesCacheData);
+
+  // Never leave the last week's punches under a week that didn't load.
+  useEffect(() => {
+    if (!loadFailed) return;
+    setEntries([]);
+  }, [loadFailed]);
 
   useEffect(() => {
     if (
@@ -634,7 +642,7 @@ export default function TimeEntriesPage() {
           .eq("status", "approved");
 
         if (approvedFtlError) {
-          console.warn("Error loading approved failure-to-log rows:", approvedFtlError);
+          throw approvedFtlError;
         } else {
           ((approvedFtlRows || []) as FailureToLogEntry[]).forEach((row) => {
             if (!row.missed_date) return;
@@ -682,7 +690,7 @@ export default function TimeEntriesPage() {
           .lte("ot_date", periodEndStr)
           .in("status", ["approved", "approved_by_manager", "approved_by_hr"]);
         if (otForFtlError) {
-          console.warn("Error loading OT for FTL clock-out synthesis:", otForFtlError);
+          throw otForFtlError;
         } else {
           approvedOtRowsForFtl = (otRowsForFtl || []) as typeof approvedOtRowsForFtl;
         }
@@ -844,7 +852,7 @@ export default function TimeEntriesPage() {
           .in("status", ["approved_by_manager", "approved_by_hr"]);
 
         if (leaveError) {
-          console.warn("Error loading leave requests for half-day metrics:", leaveError);
+          throw leaveError;
         } else {
           (leaveRows || []).forEach((leave: {
             employee_id: string;
@@ -884,10 +892,6 @@ export default function TimeEntriesPage() {
       };
     } catch (error: any) {
       console.error("Unexpected error in fetchTimeEntries:", error);
-      toast.error(
-        error?.message ||
-          "Failed to load time entries. Please refresh the page."
-      );
       throw error;
     }
   }
@@ -934,30 +938,6 @@ export default function TimeEntriesPage() {
     }
   }
 
-  async function handleApprove(entryId: string) {
-    // Punch-based time_entries have no per-entry status; approval is tracked in attendance_records
-    toast.success("Time entry approved", {
-      description: "Approval is tracked in attendance records",
-    });
-    await reloadTimeEntries();
-    setSelectedEntry(null);
-    setHrNotes("");
-  }
-
-  async function handleReject(entryId: string) {
-    if (!hrNotes.trim()) {
-      toast.error("Please provide a reason for rejection");
-      return;
-    }
-    // Punch-based time_entries have no per-entry status; no-op for compatibility
-    toast.success("Time entry rejected", {
-      description: "The entry has been declined",
-    });
-    await reloadTimeEntries();
-    setSelectedEntry(null);
-    setHrNotes("");
-  }
-
   async function handleDelete(entryId: string) {
     if (!isHR) {
       toast.error("Only HR can delete time entries");
@@ -981,7 +961,6 @@ export default function TimeEntriesPage() {
     });
     await reloadTimeEntries();
     setSelectedEntry(null);
-    setHrNotes("");
   }
 
   async function handleSaveTimeEdit() {
@@ -1039,7 +1018,6 @@ export default function TimeEntriesPage() {
       setIsEditingTime(false);
       setEditedClockIn("");
       setEditedClockOut("");
-      setHrNotes("");
     } catch (error: any) {
       console.error("Error saving time edit:", error);
       toast.error(error.message || "Failed to save changes");
@@ -1063,20 +1041,16 @@ export default function TimeEntriesPage() {
 
     setSavingNewEntry(true);
     try {
-      const { error: inError } = await supabase.from("time_entries").insert({
+      // One insert, so a clock in is never saved without its clock out.
+      const punch = {
         employee_id: newEntryEmployee,
-        punch_type: "in",
-        punched_at: clockInDate.toISOString(),
         device_info: `Manual entry${newEntryNotes ? `: ${newEntryNotes}` : ""}`,
-      });
-      if (inError) throw inError;
-      const { error: outError } = await supabase.from("time_entries").insert({
-        employee_id: newEntryEmployee,
-        punch_type: "out",
-        punched_at: clockOutDate.toISOString(),
-        device_info: `Manual entry${newEntryNotes ? `: ${newEntryNotes}` : ""}`,
-      });
-      if (outError) throw outError;
+      };
+      const { error } = await supabase.from("time_entries").insert([
+        { ...punch, punch_type: "in", punched_at: clockInDate.toISOString() },
+        { ...punch, punch_type: "out", punched_at: clockOutDate.toISOString() },
+      ]);
+      if (error) throw error;
 
       toast.success("Time entry created successfully", {
         description: "New time entry has been added",
@@ -1127,40 +1101,21 @@ export default function TimeEntriesPage() {
 
     setSavingBulkEntries(true);
     try {
-      let successCount = 0;
-      let failCount = 0;
-
-      for (const entry of validEntries) {
-        const clockInDate = new Date(`${entry.date}T${entry.timeIn}`);
-        const clockOutDate = new Date(`${entry.date}T${entry.timeOut}`);
-        const deviceInfo = entry.notes || `Bulk imported - ${entry.date}`;
-        const { error: inErr } = await supabase.from("time_entries").insert({
-          employee_id: bulkEntryEmployee,
-          punch_type: "in",
-          punched_at: clockInDate.toISOString(),
-          device_info: deviceInfo,
-        });
-        if (inErr) {
-          failCount += 1;
-          continue;
-        }
-        const { error: outErr } = await supabase.from("time_entries").insert({
-          employee_id: bulkEntryEmployee,
-          punch_type: "out",
-          punched_at: clockOutDate.toISOString(),
-          device_info: deviceInfo,
-        });
-        if (outErr) failCount += 1;
-        else successCount += 1;
-      }
-
-      if (failCount > 0) {
-        toast.error(`Failed to create ${failCount} entries`);
-      } else {
-        toast.success(`Successfully created ${successCount} time entries`, {
-          description: `Added ${successCount} entries for the selected employee`,
-        });
-      }
+      // One insert: either every row is saved or none is, so a retry can't double some of them.
+      const { error } = await supabase.from("time_entries").insert(
+        validEntries.flatMap((entry) => {
+          const punch = {
+            employee_id: bulkEntryEmployee,
+            device_info: entry.notes || `Bulk imported - ${entry.date}`,
+          };
+          return [
+            { ...punch, punch_type: "in", punched_at: new Date(`${entry.date}T${entry.timeIn}`).toISOString() },
+            { ...punch, punch_type: "out", punched_at: new Date(`${entry.date}T${entry.timeOut}`).toISOString() },
+          ];
+        })
+      );
+      if (error) throw error;
+      toast.success(`Added ${validEntries.length} time ${validEntries.length === 1 ? "entry" : "entries"}`);
 
       // Refresh entries and close dialog
       await reloadTimeEntries();
@@ -1548,6 +1503,8 @@ export default function TimeEntriesPage() {
                   <Icon name="Clock" size={IconSizes.lg} className="mx-auto mb-2 animate-spin" />
                   Loading...
                 </div>
+              ) : loadFailed ? (
+                <LoadError what="the time entries" onRetry={() => refreshTimeEntriesCache({ force: true })} />
               ) : groupedByDay.length === 0 ? (
                 <div className="py-8 text-center text-muted-foreground">
                   <Icon name="WarningCircle" size={IconSizes.xl} className="mx-auto mb-3 opacity-50" />
@@ -1644,7 +1601,6 @@ export default function TimeEntriesPage() {
                                         className="h-8 w-8 p-0"
                                         onClick={() => {
                                           setSelectedEntry(entry);
-                                          setHrNotes(entry.hr_notes || "");
                                         }}
                                       >
                                         <Icon name="PencilSimple" size={IconSizes.sm} />
@@ -1741,7 +1697,11 @@ export default function TimeEntriesPage() {
                           size={IconSizes.xl}
                           className="mx-auto mb-3 opacity-50"
                         />
-                        No time entries found for this period
+                        {loadFailed ? (
+                          <LoadError what="the time entries" onRetry={() => refreshTimeEntriesCache({ force: true })} className="py-2" />
+                        ) : (
+                          "No time entries found for this period"
+                        )}
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -1908,7 +1868,6 @@ export default function TimeEntriesPage() {
                                           variant="ghost"
                                           onClick={() => {
                                             setSelectedEntry(entry);
-                                            setHrNotes(entry.hr_notes || "");
                                           }}
                                         >
                                           <Icon name="PencilSimple" size={IconSizes.sm} />
@@ -1948,7 +1907,6 @@ export default function TimeEntriesPage() {
               setIsEditingTime(false);
               setEditedClockIn("");
               setEditedClockOut("");
-              setHrNotes("");
             }
           }}
         >
@@ -2211,20 +2169,6 @@ export default function TimeEntriesPage() {
                       </div>
                     </div>
                   )}
-
-                  {/* HR Notes */}
-                  <div>
-                    <label className="text-sm font-medium mb-2 block">
-                      HR Notes (Optional)
-                    </label>
-                    <textarea
-                      value={hrNotes}
-                      onChange={(e) => setHrNotes(e.target.value)}
-                      placeholder="Add any notes or reasons for rejection..."
-                      className="w-full p-3 border rounded-md resize-none"
-                      rows={3}
-                    />
-                  </div>
                 </div>
 
                 <DialogFooter className="pt-4">
@@ -2232,7 +2176,6 @@ export default function TimeEntriesPage() {
                     variant="secondary"
                     onClick={() => {
                       setSelectedEntry(null);
-                      setHrNotes("");
                     }}
                   >
                     Cancel
@@ -2251,7 +2194,6 @@ export default function TimeEntriesPage() {
                   <Button
                     onClick={() => {
                       setSelectedEntry(null);
-                      setHrNotes("");
                     }}
                   >
                     Close

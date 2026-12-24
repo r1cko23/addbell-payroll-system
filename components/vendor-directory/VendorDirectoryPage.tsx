@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/components/ui/load-error";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useVendors } from "@/lib/hooks/useVendors";
@@ -208,6 +209,11 @@ export function VendorDirectoryPage({ vendorType }: VendorDirectoryPageProps) {
           <CardContent>
             {loading ? (
               <div className="py-12 text-center text-muted-foreground">Loading...</div>
+            ) : isError && records.length === 0 ? (
+              <LoadError
+                what={vendorType === "subcontractor" ? "the subcontractors" : "the vendors"}
+                onRetry={refresh}
+              />
             ) : filteredRecords.length === 0 ? (
               <div className="py-12 text-center text-muted-foreground">
                 {searchTerm || statusFilter !== "all"
